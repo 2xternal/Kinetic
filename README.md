@@ -3,7 +3,7 @@
 Nutrition, training, energy expenditure and recovery in one app, built for competitive athletes.
 Kinetic shows how what you eat lines up with what you burn and how you recover, with every number traceable to its source.
 
-Version 1.0.0 is a responsive, mobile-first web app (React + TypeScript) designed to look and behave like a native iOS app.
+Version 1.1.0 is a responsive, mobile-first web app (React + TypeScript) designed to look and behave like a native iOS app.
 The data layer, calculations and integration adapters are framework-agnostic so they can move into an Expo / React Native app unchanged (see *Native path*).
 
 ---
@@ -53,7 +53,9 @@ Requires Node 18+.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # unit tests (Vitest)
+npm test           # 42 unit tests (Vitest)
+npm run typecheck  # strict TypeScript check
+npm run e2e        # production build + 81 Playwright end-to-end checks
 npm run build      # type-check + production build into dist/
 npm run preview    # serve the production build
 ```
@@ -64,7 +66,9 @@ Optional environment variables (`.env.local`, never committed):
 |---|---|
 | `VITE_GARMIN_BACKEND_URL` | Base URL of the Garmin token-exchange backend. Without it the Garmin adapter reports itself unavailable. |
 
-No API keys are needed for the shipped features. Open Food Facts requires none.
+No API keys are needed for the shipped features. Open Food Facts requires none. Copy `.env.example` to `.env.local` to set the variable above.
+
+Kinetic is also an installable PWA: the production build ships a web app manifest, icon and a service worker that caches the app shell so it opens offline. The service worker registers only in production builds served over http(s).
 
 ## Technologies
 
@@ -161,12 +165,15 @@ Because live HealthKit and Garmin access isn't possible here, Kinetic includes a
 ## Testing
 
 ```bash
-npm test
+npm test           # unit tests
+npm run e2e        # end-to-end suite (needs Playwright with Chromium installed)
 ```
 
-33 unit tests cover food scaling and serving changes, totals, label conversion, recipes, macro split, input validation, database consistency, search ranking, Mifflin-St Jeor, MET estimates, source merging, double-count prevention, targets (training/rest, under-18, deficit floor, overrides, defaults), workout and daily de-duplication, demo labeling and idempotent re-sync, store create/edit/duplicate/delete, persistence and rehydration, manual duplicate blocking, demo removal, export/import round-trip, unavailable-integration errors, and Open Food Facts mapping.
+42 unit tests cover food scaling and serving changes, totals, label conversion, recipes, macro split, input validation, database consistency, search ranking, Mifflin-St Jeor, MET estimates, source merging, double-count prevention, targets (training/rest, under-18, deficit floor, overrides, defaults), workout and daily de-duplication, demo labeling and idempotent re-sync, store create/edit/duplicate/delete, persistence and rehydration, manual duplicate blocking, demo removal, export/import round-trip, unavailable-integration errors, Open Food Facts mapping, and the under-18 safeguards.
 
-End-to-end checks were run with Playwright against the production build: onboarding with and without demo data, logging a meal (search → open → adjust → add in under a second of interaction time), quick add, custom food validation, barcode validation and offline fallback, edit/delete/undo/duplicate entries, saved meals, adding sessions and duplicate prevention, invalid input, water, demo integration sync, theme and unit switching, analytics ranges, persistence across reload, layout at 320 px, 390 px and 1280 px with no horizontal scroll, and delete-all.
+`e2e/run.mjs` runs 81 checks against the production build in headless Chromium: onboarding, navigation, food logging, dashboard, activity, integrations, analytics, settings, privacy (export, import, delete-all), persistence across reload, robustness (invalid input, offline, storage blocked, service-worker offline shell), accessibility (axe-core scans of the six main screens in both themes, keyboard operation) and responsive layout at 320, 390, 768 and 1280 px. Results go to `e2e/results.json` and screenshots to `e2e/screenshots/` (both git-ignored).
+
+The full QA report for 1.1.0, with every check, the bugs found and fixed, and what was not tested, is in [TESTING.md](TESTING.md).
 
 ## Privacy and security
 
@@ -179,6 +186,9 @@ End-to-end checks were run with Playwright against the production build: onboard
 - If storage is blocked (private browsing, sandboxed preview), Kinetic keeps working in memory and warns that data won't persist.
 
 ## Limitations
+
+See also *Not tested* in [TESTING.md](TESTING.md).
+
 
 - Web build: no HealthKit, and Garmin needs an approved backend, so live wearable sync is unavailable here and demo mode stands in for it.
 - Notification preferences are saved, but scheduled reminders need the native app.
@@ -207,6 +217,15 @@ Expo / React Native app with HealthKit; Garmin backend and webhook ingestion; en
 | `demo` as its own source | Guarantees simulated data can never be mistaken for real wearable data. |
 | Offline database first, online second | Logging works without a connection and results appear instantly. |
 
+## Repository and security
+
+- `.gitignore` excludes dependencies, builds, logs, coverage, all `.env*` files except `.env.example`, key and certificate files, test output and any `kinetic-export-*.json` data export.
+- The repository contains no API credentials and no personal health data. Demo data is generated at runtime, and test fixtures are synthetic.
+- Keep the repository private, and never commit a real data export.
+
 ## Version history
 
+Full details in [CHANGELOG.md](CHANGELOG.md).
+
+- **1.1.0** (2026-12-02): QA release. Fixed 30 issues found in testing (under-18 safeguards, duplicate and demo data, invalid input, persistence after delete-all, accessibility and contrast, small-screen layout, offline handling), added the end-to-end suite and PWA support. No features removed.
 - **1.0.0** (2026-12-02): first release covering dashboard, food logging, athlete mode, analytics, integration architecture with demo mode, onboarding, settings, tests and documentation.
