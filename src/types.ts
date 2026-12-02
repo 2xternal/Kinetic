@@ -147,7 +147,7 @@ export interface Profile {
 export interface Settings {
   theme: ThemePref;
   notifications: { meals: boolean; hydration: boolean; sync: boolean; weekly: boolean };
-  privacy: { storeHeartRate: boolean; storeSleep: boolean; analyticsOptIn: boolean };
+  privacy: { storeHeartRate: boolean; storeSleep: boolean };
   demoMode: boolean;
   sourcePriority: DataSource[];
 }

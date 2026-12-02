@@ -36,7 +36,7 @@ export const defaultProfile = (): Profile => ({
 export const defaultSettings = (): Settings => ({
   theme: 'system',
   notifications: { meals: false, hydration: false, sync: true, weekly: true },
-  privacy: { storeHeartRate: true, storeSleep: true, analyticsOptIn: false },
+  privacy: { storeHeartRate: true, storeSleep: true },
   demoMode: false,
   sourcePriority: DEFAULT_PRIORITY,
 });

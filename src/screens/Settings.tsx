@@ -194,7 +194,6 @@ export function PrivacyScreen() {
           <div className="card-h"><h2>Privacy controls</h2></div>
           <div className="row between" style={{ padding: '6px 0' }}><div><div>Store heart rate & HRV</div><div className="faint" style={{ fontSize: 13 }}>From connected devices</div></div><Toggle checked={s.settings.privacy.storeHeartRate} onChange={(v) => s.updateSettings({ privacy: { ...s.settings.privacy, storeHeartRate: v } })} label="Store heart rate" /></div>
           <div className="row between" style={{ padding: '6px 0' }}><div><div>Store sleep</div><div className="faint" style={{ fontSize: 13 }}>From connected devices</div></div><Toggle checked={s.settings.privacy.storeSleep} onChange={(v) => s.updateSettings({ privacy: { ...s.settings.privacy, storeSleep: v } })} label="Store sleep" /></div>
-          <div className="row between" style={{ padding: '6px 0' }}><div><div>Share anonymous usage stats</div><div className="faint" style={{ fontSize: 13 }}>Off by default. No health data is ever included.</div></div><Toggle checked={s.settings.privacy.analyticsOptIn} onChange={(v) => s.updateSettings({ privacy: { ...s.settings.privacy, analyticsOptIn: v } })} label="Share usage stats" /></div>
         </div>
 
         <div className="card">

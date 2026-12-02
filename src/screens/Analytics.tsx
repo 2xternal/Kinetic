@@ -39,6 +39,9 @@ export function Analytics() {
   const keys = useMemo(() => keysBetween(from, to), [from, to]);
   const days = useDays(keys);
   const logged = days.filter((d) => d.entries.length > 0);
+  // Today is still in progress, so multi-day averages use completed days only.
+  const inProgress = range !== 'day' && to === today && logged.some((d) => d.date !== today);
+  const complete = inProgress ? logged.filter((d) => d.date !== today) : logged;
 
   const buckets: Bucket[] = useMemo(() => {
     if (days.length <= 62) return days.map((d) => ({ key: d.date, label: days.length <= 7 ? shortDow(d.date) : shortDate(d.date), days: [d] }));
@@ -57,11 +60,11 @@ export function Analytics() {
   };
   const series = (f: (b: Bucket) => Record<string, number | undefined>): Datum[] => buckets.map((b) => ({ key: b.key, label: b.label, values: f(b) }));
 
-  const tot = sumNutrients(logged.map((d) => d.totals));
-  const n = Math.max(1, logged.length);
+  const tot = sumNutrients(complete.map((d) => d.totals));
+  const n = Math.max(1, complete.length);
   const split = macroSplit(tot);
   const avgIn = tot.kcal / n;
-  const avgOut = avg(logged.map((d) => d.energy.total));
+  const avgOut = avg(complete.map((d) => d.energy.total));
   const workouts = days.flatMap((d) => d.workouts);
   const trainingDays = days.filter((d) => d.workouts.length).length;
   const minutesBy = workouts.reduce<Record<string, number>>((a, x) => ({ ...a, [x.type]: (a[x.type] ?? 0) + x.durationMin }), {});
@@ -115,11 +118,11 @@ export function Analytics() {
         <div className="faint" style={{ fontSize: 13, padding: '0 4px' }}>{range === 'day' ? formatDay(from) : `${shortDate(from)} – ${shortDate(to)}`} · {logged.length} of {days.length} days with food logged</div>
 
         <div className="card">
-          <div className="card-h"><h2>Average daily intake</h2></div>
+          <div className="card-h"><h2>Average daily intake</h2>{inProgress && <span className="faint" style={{ fontSize: 12 }}>Excludes today</span>}</div>
           <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(7.5em, 1fr))' }}>
             <div className="stat"><div className="l">Eaten</div><div className="v">{Math.round(avgIn).toLocaleString()}<small>kcal</small></div></div>
             <div className="stat"><div className="l">Burned</div><div className="v">{Math.round(avgOut).toLocaleString()}<small>kcal</small></div></div>
-            <div className="stat"><div className="l">Balance</div><div className="v" style={{ color: avgIn - avgOut >= 0 ? 'var(--good)' : 'var(--warn)' }}>{logged.length ? `${avgIn - avgOut >= 0 ? '+' : ''}${Math.round(avgIn - avgOut)}` : '–'}</div></div>
+            <div className="stat"><div className="l">Balance</div><div className="v" style={{ color: avgIn - avgOut >= 0 ? 'var(--good)' : 'var(--warn)' }}>{complete.length ? `${avgIn - avgOut >= 0 ? '+' : ''}${Math.round(avgIn - avgOut)}` : '–'}</div></div>
             <div className="stat"><div className="l">Protein</div><div className="v">{Math.round(tot.protein / n)}<small>g</small></div></div>
             <div className="stat"><div className="l">Carbs</div><div className="v">{Math.round(tot.carbs / n)}<small>g</small></div></div>
             <div className="stat"><div className="l">Fat</div><div className="v">{Math.round(tot.fat / n)}<small>g</small></div></div>
@@ -201,7 +204,7 @@ export function Analytics() {
             <LineChart area height={140} legend={false} data={weightSeries.map((x) => ({ key: x.date, label: shortDate(x.date), values: { w: +kgToDisplay(x.kg, u).toFixed(1) } }))}
               series={[{ key: 'w', label: `Weight (${weightUnit(u)})`, color: 'var(--accent)' }]} format={(v) => `${v.toFixed(1)} ${weightUnit(u)}`} />
           ) : <div className="hint">Log at least two weigh-ins in this range to see a trend.</div>}
-          <form className="row" style={{ marginTop: 12, alignItems: 'end' }} onSubmit={(e) => { e.preventDefault(); if (w) { addWeight(selectedDate, +displayToKg(w, u).toFixed(2)); setW(undefined); useStore.getState().toast('Weight saved'); } }}>
+          <form className="row" style={{ marginTop: 12, alignItems: 'end' }} onSubmit={(e) => { e.preventDefault(); if (w) { try { addWeight(selectedDate, +displayToKg(w, u).toFixed(2)); setW(undefined); useStore.getState().toast('Weight saved'); } catch (er) { useStore.getState().toast((er as Error).message); } } }}>
             <div className="grow"><NumberField label={`Weight on ${formatDay(selectedDate)}`} unit={weightUnit(u)} value={w} onChange={setW} optional min={20} max={700} /></div>
             <button className="btn primary" type="submit" disabled={!w}><Scale size={16} /> Save</button>
           </form>

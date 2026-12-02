@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { Droplets, Footprints, Flame, HeartPulse, Moon, Activity as ActivityIcon, ChevronRight, Sparkles, AlertTriangle, CheckCircle2, Info, Plus, Undo2, Dumbbell } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ManualDailySheet } from './activity/ManualDailySheet';
+import { Droplets, Footprints, Flame, HeartPulse, Moon, BarChart3, Utensils, ChevronRight, Sparkles, AlertTriangle, CheckCircle2, Info, Plus, Undo2, Dumbbell } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { useDay, useDays } from '../store/selectors';
 import { useNav } from '../router';
@@ -22,6 +23,7 @@ export function Home() {
   const week = useDays(weekKeys);
   const { setTab, push } = useNav();
   const setMeal = useAddContext((s) => s.setMeal);
+  const [manual, setManual] = useState(false);
   const t = day.targets;
   const e = day.energy;
   const isToday = date === todayKey();
@@ -46,7 +48,7 @@ export function Home() {
           <div className="sub">{greet}{profile.name ? `, ${profile.name}` : ''}</div>
           <h1>Today’s fuel</h1>
         </div>
-        <button className="icon-btn filled" aria-label="Open analytics" onClick={() => push({ name: 'analytics' })}><ActivityIcon size={20} /></button>
+        <button className="icon-btn filled" aria-label="Open analytics" onClick={() => push({ name: 'analytics' })}><BarChart3 size={20} /></button>
       </div>
       <div className="stack">
         <DateStrip />
@@ -70,7 +72,7 @@ export function Home() {
               <div className="divider" style={{ margin: 0 }} />
               <EnergyRow label="Total burned" value={e.total} strong />
               <div className="row between" style={{ fontSize: 14 }}>
-                <span className="muted">Balance</span>
+                <span className="muted">{isToday ? 'Balance so far' : 'Balance'}</span>
                 <b className="num" style={{ color: e.balance >= 0 ? 'var(--good)' : 'var(--warn)' }}>{e.balance > 0 ? '+' : ''}{e.balance.toLocaleString()} kcal</b>
               </div>
             </div>
@@ -127,7 +129,7 @@ export function Home() {
               {day.merged.steps && <SourceBadge source={day.merged.steps.source} />}</div>
             <div className="stat"><div className="v">{day.merged.steps ? Math.round(day.merged.steps.value).toLocaleString() : '–'}</div><div className="l faint">of {t.steps.toLocaleString()}</div></div>
             <div style={{ margin: '10px 0' }}><Meter value={day.merged.steps?.value ?? 0} max={t.steps} /></div>
-            <button className="btn sm block" onClick={() => setTab('activity')}>{day.merged.steps ? 'Details' : 'Add steps'}</button>
+            <button className="btn sm block" onClick={() => setManual(true)}>{day.merged.steps ? 'Edit' : 'Add steps'}</button>
           </section>
         </div>
 
@@ -178,7 +180,7 @@ export function Home() {
           {recent.length === 0 && <div className="hint" style={{ padding: 16 }}>Nothing recorded on this day yet.</div>}
           {recent.map((r) => r.kind === 'food' ? (
             <button key={r.id} className="li" onClick={() => setTab('nutrition')}>
-              <span className="ico" style={{ color: 'var(--carbs)' }}><Flame size={16} /></span>
+              <span className="ico" style={{ color: 'var(--carbs)' }}><Utensils size={16} /></span>
               <div className="grow" style={{ minWidth: 0 }}><div className="t">{r.x.food.name}</div><div className="s">{MEAL_LABELS[r.x.meal]}{r.x.demo ? ' · Simulated' : ''}</div></div>
               <span className="r num">{Math.round(itemNutrients(r.x).kcal)} kcal</span>
             </button>
@@ -191,6 +193,7 @@ export function Home() {
           ))}
         </section>
       </div>
+      {manual && <ManualDailySheet date={date} onClose={() => setManual(false)} />}
     </div>
   );
 }

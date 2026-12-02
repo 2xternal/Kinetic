@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Search, ScanBarcode, Zap, PenLine, ChefHat, Loader2, WifiOff, UtensilsCrossed, Trash2 } from 'lucide-react';
 import type { Food, MealType } from '../types';
 import { useStore } from '../store/useStore';
@@ -26,6 +26,7 @@ export function AddFood() {
   const [barcode, setBarcode] = useState<string | undefined>();
   const [delMeal, setDelMeal] = useState<string | null>(null);
   const { all, local, remote } = useFoodSearch(q);
+  const offline = useOnline() === false;
 
   const recent = useMemo(() => {
     const seen = new Set<string>();
@@ -70,6 +71,7 @@ export function AddFood() {
         {meals.map((m) => <button key={m} className="chip" aria-pressed={meal === m} onClick={() => setMeal(m)}>{MEAL_LABELS[m]}</button>)}
       </div>
 
+      {offline && <div className="card row" style={{ gap: 10, marginBottom: 12, padding: '10px 14px' }} role="status"><WifiOff size={16} className="faint" /><span className="muted" style={{ fontSize: 14 }}>You’re offline. Built-in foods, your foods and logging still work.</span></div>}
       <div className="search" style={{ marginBottom: 12 }}>
         <Search size={18} />
         <input className="input" type="search" placeholder="Search foods" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search foods" autoFocus />
@@ -159,4 +161,15 @@ export function AddFood() {
       )}
     </div>
   );
+}
+
+function useOnline() {
+  const [on, setOn] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  useEffect(() => {
+    const up = () => setOn(true), down = () => setOn(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+  return on;
 }
