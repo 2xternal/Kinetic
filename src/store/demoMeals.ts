@@ -39,7 +39,7 @@ export function generateDemoMeals(from: string, until: string, todayKey: string)
         servingLabel: s.label,
         servingGrams: s.grams,
         // Portions scaled to an athlete's intake (roughly 2,800-3,300 kcal a day).
-        quantity: +(qty * 1.3 * (0.9 + ((di * 7 + i) % 5) * 0.05)).toFixed(2),
+        quantity: Math.max(0.5, Math.round(qty * 1.3 * (0.9 + ((di * 7 + i) % 5) * 0.05) * 4) / 4), // quarter servings, as a person would log
         createdAt: Date.now(),
         demo: true,
       });

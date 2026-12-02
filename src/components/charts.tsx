@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 export function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] {
   const ref = useRef<T>(null);
-  const [w, setW] = useState(320);
-  useEffect(() => {
+  const [w, setW] = useState(0);
+  // Measure before the first paint so charts never draw at a guessed width (which overflowed on narrow screens).
+  useLayoutEffect(() => {
     if (!ref.current) return;
     const el = ref.current;
     setW(el.clientWidth || 320);
-    const ro = new ResizeObserver(() => setW(el.clientWidth || 320));
+    const measure = () => setW(el.clientWidth || 320);
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    // ResizeObserver can lag a frame behind a viewport change, so window resizes are handled too.
+    window.addEventListener('resize', measure);
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
   return [ref, w];
 }
@@ -34,6 +38,7 @@ export function BarChart({ data, series, height = 180, stacked, target, format =
 }) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  if (!W) return <div className="chart" ref={ref} style={{ height }} />; // first layout pass: width not measured yet
   const padL = 36, padB = 22, padT = 10, padR = 4;
   const iw = Math.max(10, W - padL - padR), ih = height - padT - padB;
   const totals = data.map((d) => stacked ? series.reduce((a, s) => a + (d.values[s.key] ?? 0), 0) : Math.max(0, ...series.map((s) => d.values[s.key] ?? 0)));
@@ -109,6 +114,7 @@ export function LineChart({ data, series, height = 170, format = fmtDefault, are
 }) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  if (!W) return <div className="chart" ref={ref} style={{ height }} />; // first layout pass: width not measured yet
   const padL = 36, padB = 22, padT = 10, padR = 8;
   const iw = Math.max(10, W - padL - padR), ih = height - padT - padB;
   const all = data.flatMap((d) => series.map((s) => d.values[s.key])).filter((v): v is number => typeof v === 'number');

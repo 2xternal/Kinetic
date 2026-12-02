@@ -288,6 +288,11 @@ textarea.input { height: auto; min-height: 90px; padding: 12px 14px; resize: ver
 .progress-dots i { flex: 1; height: 4px; border-radius: 2px; background: var(--track); transition: background .3s; }
 .progress-dots i.on { background: var(--accent); }
 
+/* On very narrow phones the energy source badge shrinks before it can collide with a number. */
+.energy-label .badge { overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; display: inline-block; line-height: 21px; }
+/* Narrow phones: ring above the breakdown so no number is clipped. */
+@media (max-width: 379px) { .energy-top { flex-direction: column; } .energy-rows { width: 100%; } }
+
 @media (min-width: 600px) {
   .app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 }

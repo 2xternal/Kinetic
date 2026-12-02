@@ -210,7 +210,7 @@ export function Analytics() {
           </form>
           {weightSeries.length > 0 && (
             <details style={{ marginTop: 10 }}>
-              <summary className="faint" style={{ fontSize: 14, cursor: 'pointer' }}>{weightSeries.length} entries</summary>
+              <summary className="faint" style={{ fontSize: 14, cursor: 'pointer' }}>{weightSeries.length} {weightSeries.length === 1 ? 'entry' : 'entries'}</summary>
               {[...weightSeries].reverse().map((x) => (
                 <div key={x.date} className="kv"><span>{shortDate(x.date)}</span><span className="row" style={{ gap: 4 }}>{kgToDisplay(x.kg, u).toFixed(1)} {weightUnit(u)}
                   <button className="icon-btn" style={{ width: 32, height: 32 }} aria-label={`Delete weight for ${x.date}`} onClick={() => deleteWeight(x.date)}><Trash2 size={15} /></button></span></div>

@@ -411,7 +411,7 @@ await check('Analytics', 'body weight: add, reject impossible value, delete', as
   await page.getByLabel(/^Weight on/).fill('5'); await page.waitForSelector('text=Enter a value from 20');
   await page.getByLabel(/^Weight on/).fill('71.5'); await page.click('button:has-text("Save")');
   await page.waitForSelector('.toast:has-text("Weight saved")');
-  await page.click('summary:has-text("entries")'); await page.click('[aria-label^="Delete weight"] >> nth=0');
+  await page.click('summary:has-text("entr")'); await page.click('[aria-label^="Delete weight"] >> nth=0');
 });
 await check('Analytics', 'calendar day opens that day in Nutrition', async () => {
   await page.click('.card:has-text("Calendar") .cal button:not([disabled]) >> nth=0');

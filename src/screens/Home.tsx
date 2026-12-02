@@ -53,27 +53,27 @@ export function Home() {
       <div className="stack">
         <DateStrip />
         {(settings.demoMode || day.hasDemo) && (
-          <div className="demo-banner" role="note"><Sparkles size={16} /> Demo mode: wearable and sample data on this screen is simulated.
+          <div className="demo-banner" role="note"><Sparkles size={16} style={{ flexShrink: 0 }} /><span style={{ flex: 1, minWidth: 0 }}>Demo mode: wearable and sample data on this screen is simulated.</span>
             <button onClick={() => push({ name: 'privacy' })}>Manage</button></div>
         )}
 
         {/* Energy */}
         <section className="card" aria-label="Energy">
-          <div className="row" style={{ gap: 18, alignItems: 'center' }}>
-            <Ring size={148} stroke={14} value={day.totals.kcal} max={t.kcal} color="var(--accent)" label={`Calories ${Math.round(day.totals.kcal)} of ${t.kcal}`}>
+          <div className="row energy-top" style={{ gap: 16, alignItems: 'center' }}>
+            <Ring size={128} stroke={13} value={day.totals.kcal} max={t.kcal} color="var(--accent)" label={`Calories ${Math.round(day.totals.kcal)} of ${t.kcal}`}>
               <div>
-                <div className="num" style={{ font: '700 30px/1 var(--font-display)', letterSpacing: '-.02em' }}>{Math.round(day.totals.kcal).toLocaleString()}</div>
+                <div className="num" style={{ font: '700 28px/1 var(--font-display)', letterSpacing: '-.02em' }}>{Math.round(day.totals.kcal).toLocaleString()}</div>
                 <div className="faint" style={{ fontSize: 12, marginTop: 2 }}>of {t.kcal.toLocaleString()} kcal</div>
               </div>
             </Ring>
-            <div className="grow stack" style={{ gap: 10 }}>
+            <div className="grow stack energy-rows" style={{ gap: 10 }}>
               <EnergyRow label="Resting" value={e.resting} badge={<SourceBadge source={e.restingSource} />} />
               <EnergyRow label="Active" value={e.active} badge={e.activeSources.includes('demo') ? <SourceBadge source="demo" /> : e.activeSources.length ? <SourceBadge source={e.activeSources[0]} /> : null} />
               <div className="divider" style={{ margin: 0 }} />
               <EnergyRow label="Total burned" value={e.total} strong />
               <div className="row between" style={{ fontSize: 14 }}>
                 <span className="muted">{isToday ? 'Balance so far' : 'Balance'}</span>
-                <b className="num" style={{ color: e.balance >= 0 ? 'var(--good)' : 'var(--warn)' }}>{e.balance > 0 ? '+' : ''}{e.balance.toLocaleString()} kcal</b>
+                <b className="num" style={{ whiteSpace: 'nowrap', color: e.balance >= 0 ? 'var(--good)' : 'var(--warn)' }}>{e.balance > 0 ? '+' : ''}{e.balance.toLocaleString()} kcal</b>
               </div>
             </div>
           </div>
@@ -201,8 +201,8 @@ export function Home() {
 function EnergyRow({ label, value, badge, strong }: { label: string; value: number; badge?: React.ReactNode; strong?: boolean }) {
   return (
     <div className="row between" style={{ fontSize: 14, gap: 6 }}>
-      <span className="muted row" style={{ gap: 6 }}>{label}{badge}</span>
-      <span className="num" style={{ fontWeight: strong ? 700 : 500 }}>{value.toLocaleString()}</span>
+      <span className="muted row energy-label" style={{ gap: 6, overflow: 'hidden' }}>{label}{badge}</span>
+      <span className="num" style={{ fontWeight: strong ? 700 : 500, flexShrink: 0 }}>{value.toLocaleString()}</span>
     </div>
   );
 }
