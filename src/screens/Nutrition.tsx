@@ -42,13 +42,13 @@ export function Nutrition() {
             <div className="stat"><div className="l">Eaten</div><div className="v">{Math.round(day.totals.kcal).toLocaleString()}<small>/ {t.kcal.toLocaleString()} kcal</small></div></div>
             <div className="stat" style={{ textAlign: 'right' }}><div className="l" style={{ justifyContent: 'flex-end' }}>{day.totals.kcal <= t.kcal ? 'Remaining' : 'Over'}</div><div className="v">{Math.abs(t.kcal - Math.round(day.totals.kcal)).toLocaleString()}<small>kcal</small></div></div>
           </div>
-          <Meter value={day.totals.kcal} max={t.kcal} color="var(--accent)" />
+          <Meter label="Calories eaten" value={day.totals.kcal} max={t.kcal} color="var(--accent)" />
           <div className="grid3" style={{ marginTop: 14 }}>
             {([['Protein', day.totals.protein, t.protein, 'var(--protein)'], ['Carbs', day.totals.carbs, t.carbs, 'var(--carbs)'], ['Fat', day.totals.fat, t.fat, 'var(--fat)']] as const).map(([l, v, m, c]) => (
               <div key={l} className="stack" style={{ gap: 6 }}>
                 <div style={{ fontSize: 13 }} className="muted">{l}</div>
                 <div className="num" style={{ fontWeight: 600 }}>{Math.round(v)}<span className="faint" style={{ fontWeight: 400, fontSize: 13 }}> / {m} g</span></div>
-                <Meter value={v} max={m} color={c} />
+                <Meter label={`${l} eaten`} value={v} max={m} color={c} />
               </div>
             ))}
           </div>
@@ -94,7 +94,7 @@ export function Nutrition() {
             return (
               <div key={m.key} style={{ padding: '6px 0' }}>
                 <div className="row between" style={{ fontSize: 14, marginBottom: 4 }}><span>{m.label}</span><span className="num muted">{typeof v === 'number' ? round(v, m.unit === 'mg' ? 0 : 1) : 0} {m.unit}{m.dv ? ` / ${m.dv}` : ''}</span></div>
-                {m.dv && <Meter value={v ?? 0} max={m.dv} color={m.key === 'sodium' || m.key === 'satFat' ? 'var(--warn)' : 'var(--good)'} />}
+                {m.dv && <Meter label={`${m.label} of daily value`} value={v ?? 0} max={m.dv} color={m.key === 'sodium' || m.key === 'satFat' ? 'var(--warn)' : 'var(--good)'} />}
               </div>
             );
           }) : <div className="hint">Fiber, sodium, potassium, calcium, iron and vitamin C against FDA daily values. Packaged foods may not report every nutrient.</div>}

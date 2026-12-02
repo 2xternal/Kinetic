@@ -62,9 +62,13 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, label 
 }
 
 /** Numeric input that validates on change and reports `undefined` for empty optional values. */
-export function NumberField({ label, value, onChange, unit, min = 0, max = 100000, optional, hint, step, id }: {
+/**
+ * Numeric input that validates on change. An empty or invalid entry reports `undefined` to the parent, so an
+ * out-of-range value can never be saved silently; `onValidityChange` lets a form disable its submit button.
+ */
+export function NumberField({ label, value, onChange, unit, min = 0, max = 100000, optional, hint, step, id, onValidityChange }: {
   label: string; value: number | undefined; onChange(v: number | undefined): void; unit?: string; min?: number; max?: number;
-  optional?: boolean; hint?: string; step?: number; id?: string;
+  optional?: boolean; hint?: string; step?: number; id?: string; onValidityChange?(valid: boolean): void;
 }) {
   const autoId = useId();
   const fid = id ?? autoId;
@@ -92,18 +96,20 @@ export function NumberField({ label, value, onChange, unit, min = 0, max = 10000
           onChange={(e) => {
             const t = e.target.value;
             setText(t);
-            if (t.trim() === '') {
-              setErr(optional ? null : 'Required');
+            const fail = (msg: string | null) => {
+              setErr(msg);
               last.current = undefined;
               onChange(undefined);
-              return;
-            }
-            const v = parseFloat(t.replace(',', '.'));
-            if (!Number.isFinite(v)) return setErr('Enter a number');
-            if (v < min || v > max) return setErr(`Enter a value from ${min} to ${max}`);
+              onValidityChange?.(msg === null);
+            };
+            if (t.trim() === '') return fail(optional ? null : 'Required');
+            const v = Number(t.trim().replace(',', '.'));
+            if (!Number.isFinite(v)) return fail('Enter a number');
+            if (v < min || v > max) return fail(`Enter a value from ${min.toLocaleString()} to ${max.toLocaleString()}`);
             setErr(null);
             last.current = v;
             onChange(v);
+            onValidityChange?.(true);
           }}
         />
         {unit && <em>{unit}</em>}
@@ -220,9 +226,13 @@ export function SourceBadge({ source, simulates }: { source: DataSource | 'estim
   return <span className={`badge${source === 'estimate' ? ' warn' : ''}`}>{SOURCE_LABEL[source]}</span>;
 }
 
-export function Meter({ value, max, color }: { value: number; max: number; color?: string }) {
+export function Meter({ value, max, color, label }: { value: number; max: number; color?: string; label: string }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
-  return <div className="meter" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemax={Math.round(max)}><i style={{ width: `${pct}%`, background: color }} /></div>;
+  return (
+    <div className="meter" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuenow={Math.round(value)} aria-valuemax={Math.round(max)}>
+      <i style={{ width: `${pct}%`, background: color }} />
+    </div>
+  );
 }
 
 /** Keep keyboard focus inside an open sheet or dialog. */

@@ -19,20 +19,21 @@
   --line-strong: rgba(0,0,0,.14);
   --ink: #0b0b0f;
   --ink-2: #4a4a55;
-  --ink-3: #75757f;
+  --ink-3: #6a6a74;
   --accent: #0a5cff;
+  --accent-bg: #0a5cff;
   --accent-ink: #ffffff;
   --accent-soft: rgba(10,92,255,.1);
   --protein: #0a5cff;
   --carbs: #0e9f6e;
   --fat: #d98a00;
-  --energy: #ff5a1f;
+  --energy: #d4400a;
   --water: #0891b2;
-  --good: #12a150;
+  --good: #0d8040;
   --warn: #c2410c;
   --danger: #dc2626;
-  --demo: #7c3aed;
-  --demo-soft: rgba(124,58,237,.1);
+  --demo: #6d28d9;
+  --demo-soft: rgba(109,40,217,.1);
   --track: rgba(0,0,0,.07);
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 1px 1px rgba(0,0,0,.02);
   --tabbar: rgba(255,255,255,.86);
@@ -49,9 +50,10 @@
     --ink: #f5f5f7;
     --ink-2: #b4b4be;
     --ink-3: #8a8a96;
-    --accent: #2e7bff;
+    --accent: #4d8eff;
+    --accent-bg: #1f66f0;
     --accent-ink: #ffffff;
-    --accent-soft: rgba(46,123,255,.16);
+    --accent-soft: rgba(77,142,255,.16);
     --protein: #3d8bff;
     --carbs: #34d399;
     --fat: #fbbf24;
@@ -72,7 +74,7 @@
   --bg: #000000; --bg-elev: #0f0f12; --card: #141417; --card-2: #1d1d21;
   --line: rgba(255,255,255,.07); --line-strong: rgba(255,255,255,.14);
   --ink: #f5f5f7; --ink-2: #b4b4be; --ink-3: #8a8a96;
-  --accent: #2e7bff; --accent-ink: #fff; --accent-soft: rgba(46,123,255,.16);
+  --accent: #4d8eff; --accent-bg: #1f66f0; --accent-ink: #fff; --accent-soft: rgba(77,142,255,.16);
   --protein: #3d8bff; --carbs: #34d399; --fat: #fbbf24; --energy: #ff7a45; --water: #22d3ee;
   --good: #34d399; --warn: #fb923c; --danger: #f87171; --demo: #a78bfa; --demo-soft: rgba(167,139,250,.15);
   --track: rgba(255,255,255,.08); --shadow: none; --tabbar: rgba(10,10,12,.82);
@@ -121,7 +123,7 @@ button { cursor: pointer; }
 /* Buttons */
 .btn { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--card-2); color: var(--ink); font-weight: 600; font-size: 15px; transition: transform .12s var(--ease), background .2s, opacity .2s; }
 .btn:active { transform: scale(.97); }
-.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.primary { background: var(--accent-bg); color: var(--accent-ink); }
 .btn.danger { color: var(--danger); }
 .btn.danger.solid { background: var(--danger); color: #fff; }
 .btn.ghost { background: transparent; color: var(--accent); padding: 0 10px; }
@@ -205,7 +207,7 @@ textarea.input { height: auto; min-height: 90px; padding: 12px 14px; resize: ver
 .tabbar nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: var(--tab-h); align-items: center; }
 .tab { border: 0; background: none; display: grid; justify-items: center; gap: 3px; font-size: 11px; font-weight: 500; color: var(--ink-3); height: 100%; align-content: center; transition: color .15s; }
 .tab[aria-current='page'] { color: var(--accent); }
-.tab-add { justify-self: center; width: 54px; height: 54px; border-radius: 27px; border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent); transform: translateY(-10px); transition: transform .15s var(--ease); }
+.tab-add { justify-self: center; width: 54px; height: 54px; border-radius: 27px; border: 0; background: var(--accent-bg); color: #fff; display: grid; place-items: center; box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-bg) 45%, transparent); transform: translateY(-10px); transition: transform .15s var(--ease); }
 .tab-add:active { transform: translateY(-10px) scale(.92); }
 
 /* Sheet & dialog */
@@ -247,7 +249,7 @@ textarea.input { height: auto; min-height: 90px; padding: 12px 14px; resize: ver
 .datestrip .d { border: 0; background: none; display: grid; justify-items: center; gap: 2px; padding: 6px 0; border-radius: 12px; color: var(--ink-2); }
 .datestrip .d b { font: 600 16px/1.2 var(--font-display); color: var(--ink); width: 32px; height: 32px; display: grid; place-items: center; border-radius: 16px; font-variant-numeric: tabular-nums; }
 .datestrip .d small { font-size: 11px; font-weight: 500; }
-.datestrip .d[aria-current='date'] b { background: var(--accent); color: #fff; }
+.datestrip .d[aria-current='date'] b { background: var(--accent-bg); color: #fff; }
 .datestrip .d.today small { color: var(--accent); font-weight: 700; }
 .datestrip .d.has::after { content: ''; width: 4px; height: 4px; border-radius: 2px; background: var(--ink-3); }
 .datestrip .d:disabled { opacity: .3; }

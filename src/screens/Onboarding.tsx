@@ -20,7 +20,9 @@ export function Onboarding() {
   const next = () => setI((n) => Math.min(STEPS.length - 1, n + 1));
   const back = () => setI((n) => Math.max(0, n - 1));
   const minor = isMinor(p);
-  const ageInvalid = p.age !== undefined && (p.age < 10 || p.age > 100);
+  const [invalid, setInvalid] = useState<Record<string, boolean>>({});
+  const valid = (k: string) => (ok: boolean) => setInvalid((x) => ({ ...x, [k]: !ok }));
+  const ageInvalid = Object.values(invalid).some(Boolean);
 
   return (
     <div className="onb">
@@ -37,7 +39,7 @@ export function Onboarding() {
       <div key={step} style={{ animation: 'enter .3s var(--ease)', paddingTop: 8 }}>
         {step === 'welcome' && (
           <div style={{ paddingTop: '12vh' }}>
-            <div style={{ width: 64, height: 64, borderRadius: 18, background: 'var(--accent)', display: 'grid', placeItems: 'center', color: '#fff' }}><Zap size={32} fill="#fff" /></div>
+            <div style={{ width: 64, height: 64, borderRadius: 18, background: 'var(--accent-bg)', display: 'grid', placeItems: 'center', color: '#fff' }}><Zap size={32} fill="#fff" /></div>
             <h1 style={{ fontSize: 34 }}>Kinetic</h1>
             <p className="lead">Fuel, training and recovery in one place. Built for athletes who want to understand how what they eat drives how they perform.</p>
             <ul className="muted" style={{ paddingLeft: 18, lineHeight: 1.8, fontSize: 15 }}>
@@ -61,7 +63,7 @@ export function Onboarding() {
             <p className="lead">Age and sex refine your resting energy estimate.</p>
             <div className="stack" style={{ gap: 16 }}>
               <TextField label="First name" value={p.name} onChange={(name) => up({ name })} optional />
-              <NumberField label="Age" unit="years" value={p.age} onChange={(age) => up({ age })} min={10} max={100} optional />
+              <NumberField label="Age" unit="years" value={p.age} onChange={(age) => up({ age })} min={10} max={100} optional onValidityChange={valid('age')} />
               <div className="field"><span>Sex</span>
                 <Segmented label="Sex" value={p.sex} onChange={(sex) => up({ sex })} options={SEXES.map((s) => ({ value: s.value, label: s.value === 'unspecified' ? 'Not say' : s.label }))} /></div>
               {minor && <div className="card" style={{ background: 'var(--accent-soft)', border: 0, fontSize: 14 }}>For athletes under 18, Kinetic focuses on fueling for growth and performance. Calorie-deficit targets and weight-loss goals are turned off.</div>}
@@ -73,8 +75,8 @@ export function Onboarding() {
             <h1>Height and weight</h1>
             <p className="lead">Used for energy, protein and hydration targets. Weight is optional.</p>
             <div className="stack" style={{ gap: 16 }}>
-              <HeightField cm={p.heightCm} units={p.units} onChange={(heightCm) => up({ heightCm })} />
-              <WeightField kg={p.weightKg} units={p.units} onChange={(weightKg) => up({ weightKg })} />
+              <HeightField cm={p.heightCm} units={p.units} onChange={(heightCm) => up({ heightCm })} onValidityChange={valid('height')} />
+              <WeightField kg={p.weightKg} units={p.units} onChange={(weightKg) => up({ weightKg })} onValidityChange={valid('weight')} />
             </div>
           </>
         )}
@@ -89,7 +91,7 @@ export function Onboarding() {
                   <button key={a.value} className="opt" role="radio" aria-checked={p.activityLevel === a.value} onClick={() => up({ activityLevel: a.value })}>
                     <div><div className="t">{a.label}</div><div className="s">{a.desc}</div></div></button>
                 ))}</div></div>
-              <NumberField label="Training days per week" value={p.trainingDaysPerWeek} onChange={(v) => v !== undefined && up({ trainingDaysPerWeek: v })} min={0} max={7} />
+              <NumberField label="Training days per week" value={p.trainingDaysPerWeek} onChange={(v) => v !== undefined && up({ trainingDaysPerWeek: v })} min={0} max={7} onValidityChange={valid('days')} />
             </div>
           </>
         )}

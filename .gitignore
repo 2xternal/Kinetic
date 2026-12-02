@@ -1,4 +1,24 @@
 node_modules
 dist
-.env*
+coverage
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# Secrets: never commit
+.env
+.env.*
 !.env.example
+*.pem
+*.key
+
+# Test output (screenshots can contain on-screen data)
+e2e/results.json
+e2e/screenshots/
+playwright-report/
+test-results/
+
+# Personal data exports
+kinetic-export-*.json

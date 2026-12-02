@@ -117,7 +117,7 @@ export function Home() {
             <div className="row between" style={{ marginBottom: 8 }}><span className="eyebrow row" style={{ gap: 6 }}><Droplets size={15} color="var(--water)" />Water</span>
               {lastWater && <button className="icon-btn" style={{ width: 28, height: 28 }} aria-label="Undo last water entry" onClick={() => removeWater(lastWater.id)}><Undo2 size={15} /></button>}</div>
             <div className="stat"><div className="v">{formatVolume(day.waterMl, profile.units)}</div><div className="l faint">of {formatVolume(t.waterMl, profile.units)}</div></div>
-            <div style={{ margin: '10px 0' }}><Meter value={day.waterMl} max={t.waterMl} color="var(--water)" /></div>
+            <div style={{ margin: '10px 0' }}><Meter label="Water progress" value={day.waterMl} max={t.waterMl} color="var(--water)" /></div>
             <div className="row" style={{ gap: 6 }}>
               {(profile.units === 'metric' ? [250, 500] : [237, 473]).map((ml) => (
                 <button key={ml} className="btn sm grow" onClick={() => addWater(date, ml)} aria-label={`Add ${formatVolume(ml, profile.units)} of water`}>+{formatVolume(ml, profile.units)}</button>
@@ -128,7 +128,7 @@ export function Home() {
             <div className="row between" style={{ marginBottom: 8 }}><span className="eyebrow row" style={{ gap: 6 }}><Footprints size={15} color="var(--accent)" />Steps</span>
               {day.merged.steps && <SourceBadge source={day.merged.steps.source} />}</div>
             <div className="stat"><div className="v">{day.merged.steps ? Math.round(day.merged.steps.value).toLocaleString() : '–'}</div><div className="l faint">of {t.steps.toLocaleString()}</div></div>
-            <div style={{ margin: '10px 0' }}><Meter value={day.merged.steps?.value ?? 0} max={t.steps} /></div>
+            <div style={{ margin: '10px 0' }}><Meter label="Steps progress" value={day.merged.steps?.value ?? 0} max={t.steps} /></div>
             <button className="btn sm block" onClick={() => setManual(true)}>{day.merged.steps ? 'Edit' : 'Add steps'}</button>
           </section>
         </div>
@@ -145,7 +145,7 @@ export function Home() {
           {day.merged.recovery && (
             <div style={{ marginTop: 14 }}>
               <div className="row between" style={{ fontSize: 14, marginBottom: 6 }}><span className="muted">Recovery</span><span className="row" style={{ gap: 6 }}><b className="num">{day.merged.recovery.value}%</b><SourceBadge source={day.merged.recovery.source} /></span></div>
-              <Meter value={day.merged.recovery.value} max={100} color={day.merged.recovery.value >= 67 ? 'var(--good)' : day.merged.recovery.value >= 34 ? 'var(--fat)' : 'var(--danger)'} />
+              <Meter label="Recovery score" value={day.merged.recovery.value} max={100} color={day.merged.recovery.value >= 67 ? 'var(--good)' : day.merged.recovery.value >= 34 ? 'var(--fat)' : 'var(--danger)'} />
             </div>
           )}
           {!day.merged.hrv && !day.workouts.length && <div className="hint" style={{ marginTop: 10 }}>Connect a wearable or log a session to see training load and recovery.</div>}

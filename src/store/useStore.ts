@@ -15,6 +15,7 @@ import { appleHealth } from '../services/integrations/appleHealth';
 import { garmin } from '../services/integrations/garmin';
 import type { PermissionKey } from '../services/integrations/types';
 import { DEFAULT_PRIORITY } from '../lib/energy';
+import { useNav } from '../router';
 
 export const providers = { apple_health: appleHealth, garmin };
 
@@ -376,6 +377,8 @@ export const useStore = create<State>()(
         set({ ...initialData(), selectedDate: todayKey(), toasts: [] });
         // Remove the stored copy too, not just overwrite it.
         useStore.persist.clearStorage();
+        // Leave no stale sub-screen behind: after onboarding again the user lands on Home.
+        useNav.setState({ tab: 'home', stack: [] });
       },
     }),
     {

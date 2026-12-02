@@ -42,7 +42,7 @@ export function Profile() {
       <div className="topbar"><h1>Profile</h1></div>
       <div className="stack">
         <button className="card row" style={{ textAlign: 'left' }} onClick={() => push({ name: 'personal' })}>
-          <span style={{ width: 56, height: 56, borderRadius: 28, background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', font: '600 20px/1 var(--font-display)' }}>{initials}</span>
+          <span style={{ width: 56, height: 56, borderRadius: 28, background: 'var(--accent-bg)', color: '#fff', display: 'grid', placeItems: 'center', font: '600 20px/1 var(--font-display)' }}>{initials}</span>
           <div className="grow">
             <div style={{ font: '600 19px/1.25 var(--font-display)' }}>{profile.name || 'Your profile'}</div>
             <div className="faint" style={{ fontSize: 14 }}>
