@@ -566,6 +566,18 @@ await check('Accessibility', 'keyboard: arrow keys move a segmented control', as
 });
 await ctx.close();
 
+await newSession('dark');
+await check('Robustness', 'installed app shell opens with no network (service worker)', async () => {
+  const ready = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 6000))]));
+  expect(ready, 'service worker not ready');
+  await page.reload(); await page.waitForTimeout(800);
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForSelector('text=Get started');
+  await ctx.setOffline(false);
+});
+await ctx.close();
+
 await check('Stability', 'no uncaught errors or console errors during the run', async () => {
   expect(!errors.length, errors.slice(0, 3).join(' | '));
 });

@@ -48,14 +48,20 @@ export function formatDay(key: string, today = todayKey()): string {
   if (key === today) return 'Today';
   if (key === addDays(today, -1)) return 'Yesterday';
   if (key === addDays(today, 1)) return 'Tomorrow';
-  return fromKey(key).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  return FMT_DAY.format(fromKey(key));
 }
 
-export const shortDow = (key: string) => fromKey(key).toLocaleDateString(undefined, { weekday: 'narrow' });
-export const shortDate = (key: string) => fromKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+// Intl formatters are expensive to construct; build them once.
+const FMT_DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const FMT_DOW = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' });
+const FMT_SHORT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const FMT_TIME = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+
+export const shortDow = (key: string) => FMT_DOW.format(fromKey(key));
+export const shortDate = (key: string) => FMT_SHORT.format(fromKey(key));
 
 export function formatTime(ts: number | string): string {
-  return new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return FMT_TIME.format(new Date(ts));
 }
 
 export function relativeTime(ts: number, now = Date.now()): string {
