@@ -113,6 +113,8 @@ export interface WaterEntry {
 export interface WeightEntry {
   date: string;
   kg: number;
+  /** Simulated weigh-in created by demo mode. */
+  demo?: boolean;
 }
 
 export interface Targets {

@@ -107,7 +107,6 @@ export function validateNutrients(n: Nutrients): string | null {
     if (v === undefined) continue;
     if (!Number.isFinite(v) || v < 0) return `${k} must be a number of 0 or more`;
   }
-  if (n.protein + n.carbs + n.fat > 100.5 && n.kcal < 0) return 'Invalid macros';
   const est = atwaterKcal(n);
   if (n.kcal > 0 && est > 0 && (est > n.kcal * 1.6 + 20 || est < n.kcal * 0.4 - 20)) {
     return `Calories (${round(n.kcal)}) don't match the macros (about ${round(est)} kcal). Please check the label.`;

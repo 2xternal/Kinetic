@@ -154,7 +154,8 @@ export const useStore = create<State>()(
       dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
       completeOnboarding(p, withDemo) {
-        set((s) => ({ onboarded: true, profile: { ...s.profile, ...p } }));
+        set({ onboarded: true });
+        get().updateProfile(p);
         if (withDemo) {
           for (const w of (['garmin', 'apple_health'] as WearableId[])) {
             get().connectDemo(w, ['energy', 'steps', 'heart', 'hrv', 'workouts', 'sleep', 'recovery']);
@@ -174,13 +175,24 @@ export const useStore = create<State>()(
                 demo: true,
               })),
             ],
+            // Demo weigh-ins are flagged and never overwrite a real weigh-in on the same date.
             weights: weight
-              ? Array.from({ length: 9 }, (_, i) => ({ date: addDays(today, -i * 7), kg: +(weight + Math.sin(i) * 0.6 + i * 0.12).toFixed(1) }))
+              ? [
+                  ...s.weights,
+                  ...Array.from({ length: 9 }, (_, i) => ({ date: addDays(today, -i * 7), kg: +(weight + Math.sin(i) * 0.6 + i * 0.12).toFixed(1), demo: true }))
+                    .filter((d) => !s.weights.some((w) => w.date === d.date)),
+                ]
               : s.weights,
           }));
         }
       },
-      updateProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
+      updateProfile: (p) =>
+        set((s) => {
+          const next = { ...s.profile, ...p };
+          // Safeguard: a user under 18 can never keep a weight-loss goal.
+          if (typeof next.age === 'number' && next.age < 18 && next.goal === 'lose') next.goal = 'performance';
+          return { profile: next };
+        }),
       updateSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
 
       addEntries(date, meal, items) {
@@ -256,7 +268,10 @@ export const useStore = create<State>()(
         set((s) => ({ water: [...s.water, e] }));
       },
       removeWater: (id) => set((s) => ({ water: s.water.filter((w) => w.id !== id) })),
-      addWeight: (date, kg) => set((s) => ({ weights: [...s.weights.filter((w) => w.date !== date), { date, kg }] })),
+      addWeight: (date, kg) => {
+        if (!(kg >= 20 && kg <= 320)) throw new Error('Weight must be between 20 and 320 kg');
+        set((s) => ({ weights: [...s.weights.filter((w) => w.date !== date), { date, kg }] }));
+      },
       deleteWeight: (date) => set((s) => ({ weights: s.weights.filter((w) => w.date !== date) })),
       setDayType: (date, t) =>
         set((s) => {
@@ -328,6 +343,7 @@ export const useStore = create<State>()(
           daily: s.daily.filter((d) => d.source !== 'demo'),
           entries: s.entries.filter((e) => !e.demo),
           water: s.water.filter((w) => !w.demo),
+          weights: s.weights.filter((w) => !w.demo),
           settings: { ...s.settings, demoMode: false },
           connections: Object.fromEntries(
             Object.entries(s.connections).map(([k, c]) => [k, c.status === 'demo' ? { id: c.id, status: 'disconnected', permissions: [] } : c]),
@@ -356,7 +372,11 @@ export const useStore = create<State>()(
         }
         set({ ...base, ...next, profile: { ...base.profile, ...(next.profile ?? {}) }, settings: { ...base.settings, ...(next.settings ?? {}) } });
       },
-      resetAll: () => set({ ...initialData(), selectedDate: todayKey() }),
+      resetAll: () => {
+        set({ ...initialData(), selectedDate: todayKey(), toasts: [] });
+        // Remove the stored copy too, not just overwrite it.
+        useStore.persist.clearStorage();
+      },
     }),
     {
       name: 'kinetic-store',

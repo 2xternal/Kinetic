@@ -162,7 +162,12 @@ export function computeTargets(p: Profile, dayType: DayType, trainingMin: number
   const waterMl = Math.round(((weight ?? 70) * 35 + (trainingMin / 60) * 500) / 50) * 50;
 
   const o: Targets = p.targetOverrides ?? {};
-  if (o.kcal) kcal = o.kcal;
+  if (o.kcal) {
+    // Under 18: a custom energy target can never sit below estimated maintenance (no deficit).
+    const floor = minor && bmr ? bmr * ACTIVITY_FACTORS[p.activityLevel] : minor ? 2000 : 0;
+    if (o.kcal < floor) notes.push('Your custom energy target was raised to maintenance because you are under 18.');
+    kcal = Math.max(o.kcal, floor);
+  }
   if (o.protein) protein = o.protein;
   if (o.fat) fat = o.fat;
   if (o.carbs) carbs = o.carbs;
