@@ -1,0 +1,11 @@
+{
+  "name": "Kinetic",
+  "short_name": "Kinetic",
+  "description": "Nutrition, training, energy and recovery tracking for athletes.",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

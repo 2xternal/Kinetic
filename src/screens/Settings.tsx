@@ -258,7 +258,7 @@ export function AboutScreen() {
     <div className="screen">
       <BackBar title="About" />
       <div className="card stack" style={{ gap: 10, fontSize: 15 }}>
-        <div style={{ font: '700 22px/1.2 var(--font-display)' }}>Kinetic <span className="faint" style={{ fontSize: 14, fontWeight: 500 }}>v1.0.0</span></div>
+        <div style={{ font: '700 22px/1.2 var(--font-display)' }}>Kinetic <span className="faint" style={{ fontSize: 14, fontWeight: 500 }}>v1.1.0</span></div>
         <p className="muted" style={{ margin: 0 }}>Nutrition, training, energy and recovery in one place, built for athletes.</p>
         <div className="kv"><span>Food data</span><span>USDA FoodData Central, Open Food Facts</span></div>
         <div className="kv"><span>Resting energy</span><span>Mifflin-St Jeor</span></div>

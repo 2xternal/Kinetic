@@ -6,10 +6,20 @@ import type { DataSource } from '../types';
 export function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T; options: { value: T; label: string }[]; onChange(v: T): void; label: string;
 }) {
+  // Arrow keys move the selection, as in a native segmented control / radio group.
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const i = options.findIndex((o) => o.value === value);
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const next = options[(i + d + options.length) % options.length];
+    onChange(next.value);
+    requestAnimationFrame(() => (e.currentTarget?.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus());
+  };
   return (
-    <div className="seg" role="radiogroup" aria-label={label}>
+    <div className="seg" role="radiogroup" aria-label={label} onKeyDown={onKey}>
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} tabIndex={o.value === value ? 0 : -1} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}
@@ -120,7 +130,11 @@ export function Sheet({ title, onClose, children, full, actions }: { title: stri
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('.dialog')) return; // a confirm dialog on top handles its own keys
+      if (e.key === 'Escape') return onClose();
+      if (e.key === 'Tab') trapFocus(e, ref.current);
+    };
     document.addEventListener('keydown', onKey);
     const o = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -151,7 +165,10 @@ export function Confirm({ title, body, confirmLabel, danger, onConfirm, onCancel
   const btn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     btn.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onCancel();
+      if (e.key === 'Tab') trapFocus(e, btn.current?.closest('.dialog') as HTMLElement | null);
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onCancel]);
@@ -206,4 +223,16 @@ export function SourceBadge({ source, simulates }: { source: DataSource | 'estim
 export function Meter({ value, max, color }: { value: number; max: number; color?: string }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return <div className="meter" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemax={Math.round(max)}><i style={{ width: `${pct}%`, background: color }} /></div>;
+}
+
+/** Keep keyboard focus inside an open sheet or dialog. */
+function trapFocus(e: KeyboardEvent, root: HTMLElement | null) {
+  if (!root) return;
+  const items = [...root.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"])')]
+    .filter((el) => el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey && (active === first || !root.contains(active))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (active === last || !root.contains(active))) { e.preventDefault(); first.focus(); }
 }

@@ -4,12 +4,31 @@ import { totalsFor } from '../lib/nutrition';
 import { bmrMifflin, computeDayEnergy, computeTargets, mergeDailyMetrics } from '../lib/energy';
 import type { DayType } from '../types';
 
+/**
+ * Per-date index of each collection, cached by array identity. Zustand replaces an array whenever it
+ * changes, so the cache invalidates itself; reading many days (Year view, calendar) becomes O(n) instead of O(days × n).
+ */
+const indexCache = new WeakMap<object, Map<string, unknown[]>>();
+function byDate<T extends { date: string }>(list: T[], date: string): T[] {
+  let idx = indexCache.get(list) as Map<string, T[]> | undefined;
+  if (!idx) {
+    idx = new Map();
+    for (const item of list) {
+      const arr = idx.get(item.date);
+      if (arr) arr.push(item);
+      else idx.set(item.date, [item]);
+    }
+    indexCache.set(list, idx as Map<string, unknown[]>);
+  }
+  return idx.get(date) ?? [];
+}
+
 /** Pure: everything the UI needs to describe one day. */
 export function summarizeDay(s: Pick<State, 'entries' | 'workouts' | 'daily' | 'water' | 'dayTypes' | 'profile' | 'settings'>, date: string) {
-  const entries = s.entries.filter((e) => e.date === date).sort((a, b) => a.createdAt - b.createdAt);
-  const workouts = s.workouts.filter((w) => w.date === date).sort((a, b) => a.start.localeCompare(b.start));
-  const metrics = s.daily.filter((d) => d.date === date);
-  const water = s.water.filter((w) => w.date === date);
+  const entries = [...byDate(s.entries, date)].sort((a, b) => a.createdAt - b.createdAt);
+  const workouts = [...byDate(s.workouts, date)].sort((a, b) => a.start.localeCompare(b.start));
+  const metrics = byDate(s.daily, date);
+  const water = byDate(s.water, date);
   const totals = totalsFor(entries);
   // Without full body data, estimate resting energy from reference values (70 kg, 170 cm, 30 y) so the
   // balance is never computed against zero. It is shown with an "Estimated" badge.

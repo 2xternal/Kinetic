@@ -1,13 +1,19 @@
 {
   "name": "kinetic",
+  "description": "Nutrition, training, energy expenditure and recovery tracking for athletes.",
+  "license": "UNLICENSED",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "npm run build && node e2e/run.mjs",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",
@@ -20,6 +26,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.3",
+    "axe-core": "^4.10.2",
     "eslint": "^9.13.0",
     "eslint-plugin-react-hooks": "^5.0.0",
     "eslint-plugin-react-refresh": "^0.4.14",
