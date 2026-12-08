@@ -13,7 +13,7 @@ Date: 8 December 2026. Every result below comes from a test that was actually ru
 | ESLint | 0 errors, 15 warnings (React Fast Refresh hints about files that export helpers alongside components, and hook-dependency hints; no runtime effect) |
 | `npm audit` | **0 vulnerabilities** (production dependencies were already at 0; 6 in development tooling were fixed by upgrading) |
 | Production build | Pass. Main JavaScript 349 kB (110 kB gzipped), CSS 25 kB (6 kB gzipped), plus on-demand chunks for Analytics, Performance, Integrations and Info |
-| GitHub Actions (test, build, deploy) | See [Deployment](#deployment) |
+| GitHub Actions (test, build, deploy) | **Success** (run 48151099949); live page not loadable from this environment, see [Deployment](#deployment) |
 
 Commands: `npm test`, `npm run typecheck`, `npm run lint`, `npm run e2e` (builds, serves the production build, runs the suite, writes `e2e/results.json` and screenshots to `e2e/screenshots/`, both git-ignored).
 
@@ -279,7 +279,7 @@ Each full run of the browser suite during this release:
 
 ## Deployment
 
-The GitHub Actions workflow runs `npm ci`, `npm test` and `npm run build`, copies `index.html` to `404.html`, and deploys to GitHub Pages. The deploy result for this release is recorded in the development summary ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)) after the push.
+The GitHub Actions workflow runs `npm ci`, `npm test` and `npm run build`, copies `index.html` to `404.html`, and deploys to GitHub Pages. For the 1.2.0 push (commit `f89468d`), GitHub Actions run 48151099949 passed: *test-and-build* (npm ci, 60 unit tests, build) and *deploy* both succeeded at 20:13 UTC on 8 December 2026, and GitHub reports deployment 8390103140 as *success*. Details are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 **Not verified from here:** this development environment's network proxy blocks `github.io`, so I could not load the live site myself. It must be checked in a real browser on a phone and a computer. GitHub's own deployment status reports the page URL as https://2xternal.github.io/Kinetic/.
 
