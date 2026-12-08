@@ -81,9 +81,10 @@ Each full run of the browser suite during this release:
 | 7 | 19:57 | 93 / 99 | Date buttons still failing: visible text "M7" vs name "M 7" |
 | 8 | 19:59 | 97 / 99 | Meal headers remaining |
 | 9 | 20:02 | 99 / 99 | Then changed the saved-meal calories (#5) |
-| 10 | 20:10 | **99 / 99** | Final run on the final code |
+| 10 | 20:10 | 99 / 99 | Then removed an unused download path that only applied to the old hosted preview |
+| 11 | 20:52 | **99 / 99** | Final run on the final code (60/60 unit tests also re-run) |
 
-## Browser suite results (final run, 20:10 UTC)
+## Browser suite results (run 10, 20:10 UTC; run 11 gave the same 99/99)
 
 ### Onboarding (6/6)
 
