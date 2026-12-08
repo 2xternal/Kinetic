@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type {
-  Connection, DailyMetrics, DayType, Food, FoodEntry, LoggedItem, MealType, Profile, SavedMeal, Settings,
+  ChecklistItem, Competition, Connection, DailyMetrics, DashboardCard, DayType, Food, FoodEntry, LoggedItem, MealType, PlannedSession, Profile, SavedMeal, Settings,
   WaterEntry, WearableId, WeightEntry, Workout,
 } from '../types';
 import { safeStorage } from './storage';
@@ -40,7 +40,25 @@ export const defaultSettings = (): Settings => ({
   privacy: { storeHeartRate: true, storeSleep: true },
   demoMode: false,
   sourcePriority: DEFAULT_PRIORITY,
+  hideCalories: false,
+  dashboard: defaultDashboard(),
 });
+
+export const defaultDashboard = (): DashboardCard[] =>
+  (['energy', 'macros', 'quicklog', 'daily', 'training', 'upcoming', 'recovery', 'insights', 'week', 'recent'] as const).map((id) => ({ id, visible: true }));
+
+/** Default competition-preparation checklist (general guidance; athletes edit it freely). */
+export const defaultChecklist = (): ChecklistItem[] =>
+  [
+    'Confirm event times and warm-up schedule',
+    'Plan the pre-competition meal (familiar foods, 3–4 h before)',
+    'Pack snacks and drinks for between events',
+    'Pack a recovery snack with carbohydrate and protein',
+    'Water bottle and electrolyte drink',
+    'Kit, spares and equipment checked',
+    'Aim for a normal night of sleep the two nights before',
+    'Travel and arrival time planned',
+  ].map((text, i) => ({ id: `c${i}`, text, done: false }));
 
 const defaultConnections = (): Record<WearableId, Connection> => ({
   apple_health: { id: 'apple_health', status: 'disconnected', permissions: [] },
@@ -51,6 +69,8 @@ export interface Toast {
   id: string;
   message: string;
   undo?: () => void;
+  /** Label for the action button; defaults to Undo. */
+  label?: string;
 }
 
 interface Data {
@@ -67,6 +87,8 @@ interface Data {
   weights: WeightEntry[];
   dayTypes: Record<string, DayType>;
   connections: Record<WearableId, Connection>;
+  planned: PlannedSession[];
+  competitions: Competition[];
 }
 
 interface UI {
@@ -77,7 +99,7 @@ interface UI {
 
 interface Actions {
   setDate(d: string): void;
-  toast(message: string, undo?: () => void): void;
+  toast(message: string, undo?: () => void, label?: string): void;
   dismissToast(id: string): void;
   completeOnboarding(p: Partial<Profile>, withDemo: boolean): void;
   updateProfile(p: Partial<Profile>): void;
@@ -97,6 +119,13 @@ interface Actions {
   createRecipe(name: string, items: LoggedItem[], portions: number): Food;
 
   addWorkout(w: Omit<Workout, 'id' | 'source'>): MergeResult;
+  addPlanned(p: Omit<PlannedSession, 'id' | 'createdAt'>): PlannedSession;
+  updatePlanned(id: string, patch: Partial<PlannedSession>): void;
+  deletePlanned(id: string): void;
+  saveCompetition(c: Omit<Competition, 'id' | 'createdAt' | 'checklist'> & { id?: string; checklist?: ChecklistItem[] }): Competition;
+  deleteCompetition(id: string): void;
+  toggleChecklistItem(compId: string, itemId: string): void;
+  setChecklist(compId: string, items: ChecklistItem[]): void;
   updateWorkout(id: string, patch: Partial<Workout>): void;
   deleteWorkout(id: string): void;
   setManualDaily(date: string, patch: Omit<Partial<DailyMetrics>, 'date' | 'source'>): void;
@@ -134,6 +163,8 @@ const initialData = (): Data => ({
   weights: [],
   dayTypes: {},
   connections: defaultConnections(),
+  planned: [],
+  competitions: [],
 });
 
 const DATA_KEYS = Object.keys(initialData()) as (keyof Data)[];
@@ -147,10 +178,10 @@ export const useStore = create<State>()(
       syncing: {},
 
       setDate: (d) => set({ selectedDate: d }),
-      toast(message, undo) {
+      toast(message, undo, label) {
         const id = uid('t');
-        set((s) => ({ toasts: [...s.toasts.slice(-2), { id, message, undo }] }));
-        setTimeout(() => get().dismissToast(id), undo ? 6000 : 3200);
+        set((s) => ({ toasts: [...s.toasts.slice(-2), { id, message, undo, label }] }));
+        setTimeout(() => get().dismissToast(id), label ? 20000 : undo ? 6000 : 3200);
       },
       dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
@@ -198,6 +229,24 @@ export const useStore = create<State>()(
 
       addEntries(date, meal, items) {
         const now = Date.now();
+        // Duplicate guard: an identical single item logged to the same meal moments ago is almost always a double tap.
+        if (items.length === 1) {
+          const i = items[0];
+          const prev = get().entries
+            .filter((e) => e.date === date && e.meal === meal && e.food.id === i.food.id && e.quantity === i.quantity && e.servingGrams === i.servingGrams)
+            .sort((a, b) => b.createdAt - a.createdAt)[0];
+          if (prev && now - prev.createdAt < 2500) {
+            get().toast(`${i.food.name} was just added. Not added twice.`);
+            return;
+          }
+          if (prev && now - prev.createdAt < 120000) {
+            const id = uid('e');
+            set((s) => ({ entries: [...s.entries, { ...i, id, date, meal, createdAt: now }] }));
+            get().toast(`Added ${i.food.name} again (also logged ${Math.round((now - prev.createdAt) / 1000)} s ago)`, () =>
+              set((s) => ({ entries: s.entries.filter((e) => e.id !== id) })));
+            return;
+          }
+        }
         const created = items.map((i, n) => ({ ...i, id: uid('e'), date, meal, createdAt: now + n }));
         set((s) => ({ entries: [...s.entries, ...created] }));
         get().toast(items.length === 1 ? `Added ${items[0].food.name}` : `Added ${items.length} items`, () =>
@@ -250,14 +299,45 @@ export const useStore = create<State>()(
         const workout: Workout = { ...w, id: uid('w'), source: 'manual' };
         const res = mergeWorkouts(get().workouts, [workout], get().settings.sourcePriority);
         set({ workouts: res.workouts });
+        if (w.plannedId && res.workouts.some((x) => x.id === workout.id)) get().updatePlanned(w.plannedId, { doneWorkoutId: workout.id });
         get().toast(res.skippedDuplicates ? 'This session matches one already recorded. Kept the existing record.' : 'Workout added');
         return res;
       },
       updateWorkout: (id, patch) => set((s) => ({ workouts: s.workouts.map((w) => (w.id === id ? { ...w, ...patch } : w)) })),
+      addPlanned(p) {
+        const plan: PlannedSession = { ...p, id: uid('plan'), createdAt: Date.now() };
+        set((s) => ({ planned: [...s.planned, plan] }));
+        get().toast('Session planned');
+        return plan;
+      },
+      updatePlanned: (id, patch) => set((s) => ({ planned: s.planned.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+      deletePlanned(id) {
+        const p = get().planned.find((x) => x.id === id);
+        if (!p) return;
+        set((s) => ({ planned: s.planned.filter((x) => x.id !== id) }));
+        get().toast('Planned session removed', () => set((s) => ({ planned: [...s.planned, p] })));
+      },
+      saveCompetition(c) {
+        const prev = c.id ? get().competitions.find((x) => x.id === c.id) : undefined;
+        const comp: Competition = { ...c, id: c.id ?? uid('comp'), createdAt: prev?.createdAt ?? Date.now(), checklist: c.checklist ?? prev?.checklist ?? defaultChecklist() };
+        set((s) => ({ competitions: [...s.competitions.filter((x) => x.id !== comp.id), comp] }));
+        get().toast(prev ? 'Competition updated' : 'Competition added');
+        return comp;
+      },
+      deleteCompetition(id) {
+        const c = get().competitions.find((x) => x.id === id);
+        if (!c) return;
+        set((s) => ({ competitions: s.competitions.filter((x) => x.id !== id) }));
+        get().toast(`Deleted ${c.name}`, () => set((s) => ({ competitions: [...s.competitions, c] })));
+      },
+      toggleChecklistItem: (compId, itemId) =>
+        set((s) => ({ competitions: s.competitions.map((c) => (c.id !== compId ? c : { ...c, checklist: c.checklist.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)) })) })),
+      setChecklist: (compId, items) => set((s) => ({ competitions: s.competitions.map((c) => (c.id === compId ? { ...c, checklist: items } : c)) })),
+
       deleteWorkout(id) {
         const w = get().workouts.find((x) => x.id === id);
         if (!w) return;
-        set((s) => ({ workouts: s.workouts.filter((x) => x.id !== id) }));
+        set((s) => ({ workouts: s.workouts.filter((x) => x.id !== id), planned: s.planned.map((p) => (p.doneWorkoutId === id ? { ...p, doneWorkoutId: undefined } : p)) }));
         get().toast('Workout deleted', () => set((s) => ({ workouts: [...s.workouts, w] })));
       },
       setManualDaily(date, patch) {
@@ -371,7 +451,12 @@ export const useStore = create<State>()(
           if (Array.isArray(base[k]) !== Array.isArray(v)) throw new Error(`Invalid field: ${k}`);
           (next as Record<string, unknown>)[k] = v;
         }
-        set({ ...base, ...next, profile: { ...base.profile, ...(next.profile ?? {}) }, settings: { ...base.settings, ...(next.settings ?? {}) } });
+        for (const k of ['entries', 'workouts', 'daily', 'water', 'weights', 'planned', 'competitions'] as const) {
+          const v = next[k] as unknown[] | undefined;
+          if (v && !v.every((x) => x && typeof x === 'object' && typeof (x as { date?: unknown }).date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test((x as { date: string }).date)))
+            throw new Error(`Invalid records in ${k}`);
+        }
+        set({ ...base, ...next, profile: { ...base.profile, ...(next.profile ?? {}) }, settings: normalizeSettings({ ...base.settings, ...(next.settings ?? {}) }) });
       },
       resetAll: () => {
         set({ ...initialData(), selectedDate: todayKey(), toasts: [] });
@@ -383,7 +468,10 @@ export const useStore = create<State>()(
     }),
     {
       name: 'kinetic-store',
-      version: 1,
+      version: 2,
+      // v1 → v2 added planned sessions, competitions and display settings. Missing keys are filled from defaults
+      // by `merge`, so existing data is kept unchanged.
+      migrate: (persisted) => persisted as Data,
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => {
         const out: Partial<Data> = {};
@@ -396,7 +484,7 @@ export const useStore = create<State>()(
           ...current,
           ...p,
           profile: { ...current.profile, ...(p.profile ?? {}) },
-          settings: { ...current.settings, ...(p.settings ?? {}) },
+          settings: normalizeSettings({ ...current.settings, ...(p.settings ?? {}) }),
           connections: { ...current.connections, ...(p.connections ?? {}) },
         };
       },
@@ -421,4 +509,12 @@ function applyPayload(set: Set, get: () => State, payload: { daily: DailyMetrics
     connections: { ...s.connections, [id]: { ...s.connections[id], lastSync: Date.now(), error: undefined } },
   }));
   return res;
+}
+
+/** Keep the dashboard list complete when new cards are added in later versions, without changing the user's order. */
+function normalizeSettings(st: Settings): Settings {
+  const known = defaultDashboard();
+  const list = Array.isArray(st.dashboard) ? st.dashboard.filter((c) => known.some((k) => k.id === c.id)) : [];
+  for (const k of known) if (!list.some((c) => c.id === k.id)) list.push(k);
+  return { ...st, dashboard: list, hideCalories: !!st.hideCalories };
 }

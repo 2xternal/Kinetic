@@ -18,6 +18,7 @@ const MEALS: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack', 'pre_workout
 
 export function AddFood() {
   const { entries, favorites, savedMeals, customFoods, selectedDate, addEntries, deleteSavedMeal, profile } = useStore();
+  const hide = useStore((s) => s.settings.hideCalories);
   const { meal, setMeal } = useAddContext();
   const [q, setQ] = useState('');
   const [view, setView] = useState<View>('recent');
@@ -133,7 +134,7 @@ export function AddFood() {
                   <div key={m.id} className="li" style={{ padding: 0 }}>
                     <button className="li grow" onClick={() => addEntries(selectedDate, meal, m.items)}>
                       <div className="grow"><div className="t">{m.name}</div><div className="s">{m.items.length} items · P {Math.round(t.protein)} · C {Math.round(t.carbs)} · F {Math.round(t.fat)}</div></div>
-                      <div className="r"><b className="num">{Math.round(t.kcal)}</b> <span className="faint" style={{ fontSize: 13 }}>kcal</span></div>
+                      {!hide && <div className="r"><b className="num">{Math.round(t.kcal)}</b> <span className="faint" style={{ fontSize: 13 }}>kcal</span></div>}
                     </button>
                     <button className="icon-btn" aria-label={`Delete saved meal ${m.name}`} onClick={() => setDelMeal(m.id)} style={{ marginRight: 6 }}><Trash2 size={18} /></button>
                   </div>

@@ -37,6 +37,17 @@ export function buildInsights(today: DaySummary, week: DaySummary[], profile: Pr
     }
   }
 
+  // Planned sessions later today: practical timing guidance (ACSM/AND/DC 2016: carbohydrate 1–4 h before;
+  // a small, easily digested snack in the last hour suits most athletes).
+  const nowHM = new Date().toTimeString().slice(0, 5);
+  const next = isToday ? today.planned.find((p) => !p.doneWorkoutId && p.time && p.time > nowHM) : undefined;
+  if (next?.time) {
+    const [h, m] = next.time.split(':').map(Number);
+    const at = (dh: number) => `${String(Math.max(0, h - dh)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    out.push({ id: 'pre', tone: 'neutral', title: `Session planned at ${next.time}`,
+      body: `A carbohydrate-based meal around ${at(3)}–${at(2)}, or a small snack such as fruit or a cereal bar about an hour before (around ${at(1)}), helps you start fueled. Bring water.` });
+  }
+
   const posts = today.entries.filter((e) => e.meal === 'post_workout');
   if (today.workouts.length > 0 && posts.length === 0 && today.entries.length > 0) {
     out.push({ id: 'post', tone: 'neutral', title: 'No post-workout meal logged',
@@ -52,7 +63,7 @@ export function buildInsights(today: DaySummary, week: DaySummary[], profile: Pr
     const training = logged.filter((d) => d.dayType === 'training');
     // With a deliberate fat-loss goal (adults only) compare to the planned target, otherwise to expenditure.
     const planned = profile.goal === 'lose' && !minor;
-    const lowEnergy = training.filter((d) => (planned ? d.totals.kcal < d.targets.kcal - 500 : d.energy.balance < -500)).length;
+    const lowEnergy = training.filter((d) => (planned ? d.totals.kcal < d.targets.kcal - 500 : d.energy.balance !== null && d.energy.balance < -500)).length;
     if (training.length >= 2 && lowEnergy / training.length >= 0.5) {
       out.push({ id: 'ea', tone: 'attention', title: 'Training days are under-fueled',
         body: minor

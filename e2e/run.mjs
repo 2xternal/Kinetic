@@ -122,7 +122,7 @@ await check('Onboarding', 'full onboarding (adult) with all fields', async () =>
 
 // ---------- Navigation ----------
 await check('Navigation', 'all five tabs open and mark the current tab', async () => {
-  for (const [t, h] of [['Nutrition', 'Nutrition'], ['Activity', 'Activity'], ['Profile', 'Profile'], ['Home', 'Today’s fuel']]) {
+  for (const [t, h] of [['Nutrition', 'Nutrition'], ['Activity', 'Activity'], ['Profile', 'Profile'], ['Home', 'Kinetic']]) {
     await tab(t); await page.waitForSelector(`h1:has-text("${h}")`);
     expect(await page.locator(`.tab[aria-current="page"]:has-text("${t}")`).count() === 1, `${t} not current`);
   }
@@ -131,7 +131,7 @@ await check('Navigation', 'all five tabs open and mark the current tab', async (
 });
 await check('Navigation', 'every Profile row opens its screen and Back returns', async () => {
   await tab('Profile');
-  const rows = ['Personal details', 'Goals & targets', 'Health integrations', 'Analytics', 'My foods & recipes', 'Appearance & units', 'Notifications', 'Data & privacy', 'About Kinetic'];
+  const rows = ['Personal details', 'Sport & training', 'Nutrition & performance', 'Performance hub', 'Health integrations', 'Analytics', 'Saved foods & recipes', 'Appearance & units', 'Dashboard cards', 'Notifications', 'Data & privacy', 'Account', 'Privacy policy', 'Help & support', 'What’s new', 'About Kinetic'];
   for (const r of rows) {
     await page.click(`button.li:has-text("${r}")`);
     await page.waitForSelector('[aria-label="Back"]');
@@ -268,13 +268,13 @@ await check('Dashboard', 'calories on Home equal the sum of logged entries', asy
   await tab('Home');
   const s = await store();
   const sum = s.entries.reduce((a, e) => a + (e.food.per100.kcal * e.servingGrams * e.quantity) / 100, 0);
-  const shown = (await text('section[aria-label="Energy"] .num')).replace(/,/g, '');
+  const shown = (await text('section[aria-label="Fuel and energy"] .num')).replace(/,/g, '');
   expect(Math.round(sum) === +shown, `home ${shown} vs ${Math.round(sum)}`);
   return `${shown} kcal`;
 });
 await check('Dashboard', 'water add and undo', async () => {
   await page.click('[aria-label="Add 500 ml of water"]'); await page.waitForSelector('section[aria-label="Water"] >> text=500 ml');
-  await page.click('[aria-label="Undo last water entry"]'); await page.waitForSelector('section[aria-label="Water"] >> text=0 ml');
+  await page.click('[aria-label="Undo last water entry"]'); await page.waitForSelector('section[aria-label="Water"] >> text=None logged');
 });
 await check('Dashboard', 'manual steps from Home show a Manual source', async () => {
   await page.click('section[aria-label="Steps"] button:has-text("Add steps")');
@@ -283,16 +283,22 @@ await check('Dashboard', 'manual steps from Home show a Manual source', async ()
   await page.waitForSelector('section[aria-label="Steps"] .badge:has-text("Manual")');
 });
 await check('Dashboard', 'resting energy without device data is labeled Estimated', async () => {
-  await page.waitForSelector('section[aria-label="Energy"] .badge:has-text("Estimated")');
+  await page.waitForSelector('section[aria-label="Fuel and energy"] .badge:has-text("Estimated")');
 });
 await check('Dashboard', 'date strip, calendar and Today button change the day', async () => {
   await page.click('[aria-label="Previous week"]');
   await page.waitForSelector('button:has-text("Today") >> nth=0');
-  await page.click('[aria-label="Open calendar"]'); await page.waitForSelector('.sheet .cal');
+  await page.click('[aria-label$="open calendar"]'); await page.waitForSelector('.sheet .cal');
   await page.click('.sheet [aria-label="Previous month"]'); await page.click('.sheet .cal button:not([disabled]) >> nth=3');
   await page.waitForSelector('.calendar, .datestrip');
   await page.click('.btn.ghost:has-text("Today")');
-  await page.waitForSelector('[aria-label="Open calendar"]:has-text("Today")');
+  await page.waitForSelector('[aria-label$="open calendar"]:has-text("Today")');
+});
+await check('Design', 'weekly date strip height at 390 px (measured)', async () => {
+  await page.click('.btn.ghost:has-text("Today")').catch(() => {});
+  const h = await page.evaluate(() => { const el = document.querySelector('.datestrip-card') || document.querySelector('.datestrip'); return el ? Math.round(el.getBoundingClientRect().height) : 0; });
+  expect(h > 0, 'date strip not found');
+  return `${h} px`;
 });
 await check('Dashboard', 'quick log chip re-logs a recent food', async () => {
   const before = (await store()).entries.length;
@@ -345,6 +351,137 @@ await check('Activity', 'fueling cards and pre/post-workout logging links', asyn
   await page.click('.card:has-text("Fueling around training") button:has-text("Log") >> nth=1');
   await page.waitForSelector('button.chip[aria-pressed="true"]:has-text("Post-workout")');
   await tab('Activity');
+});
+
+// ---------- 1.2.0 features ----------
+await check('Activity', 'swim with distance, pool and stroke shows pace per 100 m', async () => {
+  await tab('Activity'); await page.click('.topbar button:has-text("Session")'); await page.click('.sheet button.chip:has-text("Swim")');
+  await page.getByLabel(/^Duration/).fill('40'); await page.getByLabel(/^Distance/).fill('2000'); await page.getByLabel(/^Start time/).fill('12:00');
+  await page.selectOption('.sheet select >> nth=1', '50m'); await page.selectOption('.sheet select >> nth=2', 'butterfly');
+  await page.waitForSelector('.sheet .callout:has-text("2:00")');
+  await page.click('.sheet button[type=submit]');
+  await page.waitForSelector('section[aria-label="Sessions"] button.li:has-text("2,000 m")');
+  const row = await text('section[aria-label="Sessions"] button.li:has-text("2,000 m")');
+  expect(/2:00\/100/.test(row) && /Butterfly/.test(row) && /50 m/.test(row), row);
+  return row.replace(/\n/g, ' ');
+});
+await check('Activity', 'RPE is stored and changes session load', async () => {
+  await page.click('section[aria-label="Sessions"] button.li:has-text("2,000 m")');
+  await page.getByLabel(/^Effort/).fill('8'); await page.click('.sheet button[type=submit]:has-text("Save")');
+  await page.waitForSelector('section[aria-label="Sessions"] button.li:has-text("RPE 8")');
+  const w = (await store()).workouts.find((x) => x.type === 'swim' && x.distanceKm === 2);
+  expect(w && w.rpe === 8, JSON.stringify(w));
+});
+await check('Activity', 'plan a session, see it on Home, then mark it done', async () => {
+  await page.click('.topbar button:has-text("Plan")');
+  await page.click('.sheet button.chip:has-text("Strength")'); await page.getByLabel(/^Start time/).fill('23:58'); await page.getByLabel(/^Duration/).fill('30');
+  await page.click('.sheet button[type=submit]'); await page.waitForSelector('section[aria-label="Planned sessions"] >> text=Strength · 30 min');
+  await tab('Home'); await page.waitForSelector('section[aria-label="Upcoming"] >> text=Strength · 30 min');
+  await tab('Activity'); await page.click('section[aria-label="Planned sessions"] button:has-text("Done")');
+  await page.waitForSelector('.sheet h2:has-text("Complete planned session")'); await page.click('.sheet button[type=submit]');
+  await page.waitForSelector('section[aria-label="Planned sessions"] .badge:has-text("Done")');
+  const st = await store();
+  expect(st.planned[0].doneWorkoutId && st.workouts.some((w) => w.id === st.planned[0].doneWorkoutId), 'not linked');
+});
+await check('Activity', 'a planned session in the past cannot be created', async () => {
+  await page.click('.topbar button:has-text("Plan")');
+  await page.getByLabel(/^Date/).fill('2020-01-01'); await page.click('.sheet button[type=submit]');
+  await page.waitForSelector('.sheet .err:has-text("today or later")'); await closeSheet();
+});
+await check('Athlete', 'competition: countdown, checklist persists, race-day plan scaled to weight', async () => {
+  await tab('Profile'); await page.click('button.li:has-text("Performance hub")');
+  await page.click('.empty button:has-text("Add competition")');
+  await page.getByLabel(/^Name/).fill('Regional Championships');
+  const d = await page.evaluate(() => { const x = new Date(); x.setDate(x.getDate() + 10); return x.toISOString().slice(0, 10); });
+  await page.locator('.sheet input[type=date]').fill(d); await page.locator('.sheet input[type=time]').fill('09:00');
+  await page.click('.sheet button[type=submit]');
+  await page.waitForSelector('.countdown');
+  const cd = await text('.countdown');
+  await page.click('.check >> nth=0');
+  const st = await store();
+  expect(st.competitions[0].checklist[0].done === true, 'checklist not saved');
+  await page.waitForSelector('.timeline >> text=06:00'); // 3 h before a 09:00 start
+  const meal = await text('.timeline .step:has-text("06:00")');
+  expect(/72–216 g/.test(meal), meal); // 1–3 g/kg at 72 kg
+  return `countdown ${cd} days; ${meal.replace(/\n/g, ' ')}`;
+});
+await check('Athlete', 'a competition today turns Home into competition-day mode', async () => {
+  await page.click('.backbar button:has-text("Event")');
+  await page.getByLabel(/^Name/).fill('Club time trial');
+  const d = await page.evaluate(() => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; });
+  await page.locator('.sheet input[type=date]').fill(d); await page.click('.sheet button[type=submit]');
+  await page.click('[aria-label="Back"]'); await tab('Home');
+  await page.waitForSelector('text=Competition day: Club time trial');
+  await page.waitForSelector('section[aria-label="Fuel and energy"] .badge:has-text("Competition day")');
+  await tab('Profile'); await page.click('button.li:has-text("Performance hub")');
+  await page.click('[aria-label="Edit Club time trial"]'); await page.click('.sheet button:has-text("Delete")'); await page.click('.dialog button:has-text("Delete")');
+  await page.click('[aria-label="Back"]');
+});
+await check('Nutrition', 'meal cards collapse and expand', async () => {
+  await tab('Nutrition');
+  const section = page.locator('section.card:has(button.meal-h[aria-expanded="true"])').first();
+  const label = await section.getAttribute('aria-label');
+  const h = page.locator(`section[aria-label="${label}"] button.meal-h`);
+  await h.click(); await page.waitForSelector(`section[aria-label="${label}"] button.meal-h[aria-expanded="false"]`);
+  await h.click(); await page.waitForSelector(`section[aria-label="${label}"] button.meal-h[aria-expanded="true"]`);
+  return label;
+});
+await check('Nutrition', 'move an entry to the previous day', async () => {
+  const before = (await store()).entries.length;
+  await page.click('section.card button.li >> nth=0');
+  const y = await page.evaluate(() => { const x = new Date(); x.setDate(x.getDate() - 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; });
+  await page.locator('.sheet input[type=date]').fill(y); await page.click('.sheet button:has-text("Save changes")');
+  await page.waitForSelector('.toast:has-text("Entry moved")');
+  const st = await store();
+  expect(st.entries.length === before && st.entries.some((e) => e.date === y), 'not moved');
+});
+await check('Nutrition', 'hydration card: add, total and undo', async () => {
+  await page.click('section[aria-label="Hydration"] [aria-label="Add 750 ml of water"]');
+  await page.waitForSelector('section[aria-label="Hydration"] >> text=750 ml');
+  await page.click('section[aria-label="Hydration"] [aria-label="Undo last water entry"]');
+});
+await check('Food', 'a double tap does not log the same food twice', async () => {
+  const before = (await store()).entries.length;
+  await addTab(); await page.getByLabel('Search foods').fill('banana');
+  const btn = page.locator('button[aria-label^="Quick add Banana"]').first();
+  await btn.click(); await btn.click();
+  await page.waitForSelector('.toast:has-text("Not added twice")');
+  expect((await store()).entries.length === before + 1, 'duplicate stored');
+});
+await check('Food', 'food rows show the data source', async () => {
+  await page.waitForSelector('.li .s:has-text("USDA")');
+});
+await check('Settings', 'hide calories removes calorie numbers and balance from Home', async () => {
+  await tab('Profile'); await page.click('text=Nutrition & performance'); await page.click('[aria-label="Hide calories and weight"]');
+  await tab('Home');
+  await page.waitForSelector('text=Calorie numbers are hidden');
+  const t = await text('section[aria-label="Fuel and energy"]');
+  expect(!/kcal/.test(t) && !/Balance/.test(t), t);
+  await tab('Profile'); await page.click('text=Nutrition & performance'); await page.click('[aria-label="Hide calories and weight"]'); await tab('Home');
+});
+await check('Settings', 'dashboard cards can be hidden and reordered', async () => {
+  await page.click('button:has-text("Customize dashboard")');
+  await page.click('[aria-label="Show Quick log"]'); await page.click('[aria-label="Move Macronutrients up"]');
+  await page.click('[aria-label="Back"]');
+  expect(!(await page.locator('section[aria-label="Quick log"]').count()), 'quick log still shown');
+  const order = await page.locator('.home-grid > section').evaluateAll((els) => els.slice(0, 2).map((e) => e.getAttribute('aria-label')));
+  expect(order[0] === 'Macronutrients', order.join());
+  await page.click('button:has-text("Customize dashboard")'); await page.click('.backbar button:has-text("Reset")'); await page.click('[aria-label="Back"]');
+  return order.join(' → ');
+});
+await check('Settings', 'profile photo upload is resized and stored locally', async () => {
+  await tab('Profile'); await page.click('button.li:has-text("Personal details")');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+  await page.setInputFiles('input[aria-label="Profile photo file"]', { name: 'me.png', mimeType: 'image/png', buffer: png });
+  await page.waitForSelector('.toast:has-text("Profile photo updated")');
+  const a = (await store()).profile.avatar;
+  expect(a && a.startsWith('data:image/jpeg'), 'not stored');
+  await page.click('button:has-text("Remove")'); await page.click('[aria-label="Back"]');
+});
+await check('Settings', 'privacy policy, help, what’s new and account screens open', async () => {
+  for (const [row, txt] of [['Privacy policy', 'What leaves your device'], ['Help & support', 'Not recorded'], ['What’s new', 'Version 1.2.0'], ['Account', 'Local profile']]) {
+    await page.click(`button.li:has-text("${row}")`); await page.waitForSelector(`text=${txt}`); await page.click('[aria-label="Back"]');
+  }
 });
 
 // ---------- Integrations ----------
@@ -433,16 +570,16 @@ await check('Settings', 'imperial units change displays, not stored values', asy
   await tab('Profile'); await page.click('text=Appearance & units'); await page.click('.seg button:has-text("Metric")'); await page.click('[aria-label="Back"]');
 });
 await check('Settings', 'custom targets apply and reset', async () => {
-  await page.click('text=Goals & targets');
+  await page.click('text=Nutrition & performance');
   await page.getByLabel(/^Energy/).fill('3100'); await page.waitForSelector('.kv:has-text("3,100 kcal")');
   await page.click('text=Reset to calculated targets'); await page.waitForSelector('.kv:has-text("Energy")');
   expect(!(await page.locator('.kv:has-text("3,100 kcal")').count()), 'not reset');
 });
 await check('Settings', 'under-18: custom deficit target is raised to maintenance', async () => {
   await page.click('[aria-label="Back"]'); await page.click('text=Personal details');
-  await page.getByLabel(/^Age/).fill('16'); await page.click('[aria-label="Back"]'); await page.click('text=Goals & targets');
+  await page.getByLabel(/^Age/).fill('16'); await page.click('[aria-label="Back"]'); await page.click('text=Nutrition & performance');
   await page.getByLabel(/^Energy/).fill('1600');
-  await page.waitForSelector('text=raised to maintenance');
+  await page.waitForSelector('text=raised to your estimated needs');
   const v = +(await page.locator('.kv:has-text("Energy") span >> nth=1').innerText()).replace(/[^\d]/g, '');
   expect(v > 1600, `target ${v}`);
   await page.click('text=Reset to calculated targets');
@@ -575,6 +712,33 @@ await check('Robustness', 'installed app shell opens with no network (service wo
   await page.reload();
   await page.waitForSelector('text=Get started');
   await ctx.setOffline(false);
+});
+await check('PWA', 'every built JS/CSS chunk is precached, so lazy screens open offline', async () => {
+  const r = await page.evaluate(async () => {
+    const keys = await caches.keys();
+    const cache = await caches.open(keys.find((k) => k.startsWith('kinetic-v1.2.0')));
+    const scripts = [...document.querySelectorAll('script[src],link[rel=stylesheet]')].map((e) => e.src || e.href);
+    const sw = await (await fetch('./sw.js')).text();
+    const listed = [...sw.matchAll(/"(\.\/assets\/[^"]+)"/g)].map((m) => m[1]);
+    const missing = [];
+    for (const a of listed) if (!(await cache.match(a, { ignoreVary: true }))) missing.push(a);
+    return { keys, listed: listed.length, missing, scripts: scripts.length };
+  });
+  expect(r.listed >= 5 && !r.missing.length, JSON.stringify(r));
+  expect(!r.keys.includes('kinetic-v1.1.0'), 'old cache still present');
+});
+await check('PWA', 'manifest: standalone, dark theme, PNG and maskable icons that load', async () => {
+  const r = await page.evaluate(async () => {
+    const m = await (await fetch('./manifest.webmanifest')).json();
+    const ok = await Promise.all(m.icons.map(async (i) => (await fetch(i.src)).ok));
+    const touch = await fetch(document.querySelector('link[rel=apple-touch-icon]').href);
+    const splash = [...document.querySelectorAll('link[rel=apple-touch-startup-image]')];
+    const splashOk = await Promise.all(splash.map(async (l) => (await fetch(l.href)).ok));
+    return { m, ok, touch: touch.ok, splash: splash.length, splashOk };
+  });
+  expect(r.m.display === 'standalone' && r.m.background_color === '#090B10', 'manifest fields');
+  expect(r.m.icons.some((i) => i.purpose === 'maskable') && r.m.icons.some((i) => i.sizes === '512x512'), 'icons');
+  expect(r.ok.every(Boolean) && r.touch && r.splash === 9 && r.splashOk.every(Boolean), JSON.stringify(r));
 });
 await ctx.close();
 

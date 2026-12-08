@@ -5,24 +5,41 @@ import { MEAL_LABELS, MICROS, itemNutrients, macroSplit, round } from '../../lib
 import { useStore } from '../../store/useStore';
 import { Confirm, Sheet, Stepper } from '../../components/ui';
 import { Donut } from '../../components/charts';
+import { addDays, todayKey } from '../../lib/dates';
 
 const MEALS: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack', 'pre_workout', 'post_workout'];
 
 export function sourceLabel(f: Food) {
-  return f.source === 'usda' ? 'USDA FoodData Central' : f.source === 'off' ? 'Open Food Facts' : f.source === 'recipe' ? 'Your recipe' : 'Your food';
+  return f.source === 'usda' ? 'USDA FoodData Central' : f.source === 'off' ? 'Open Food Facts (crowd-sourced label data)' : f.source === 'recipe' ? 'Your recipe (calculated from ingredients)' : f.id.startsWith('quick') ? 'Quick add (your estimate)' : 'Your food (entered by you)';
+}
+export function sourceTag(f: Food) {
+  return f.source === 'usda' ? 'USDA' : f.source === 'off' ? 'Open Food Facts' : f.source === 'recipe' ? 'Recipe' : 'Yours';
+}
+
+/** Extra measures offered for every food: ounces, and millilitres for drinks and foods measured by volume (1 ml ≈ 1 g). */
+export function servingOptions(food: Food) {
+  const list = [...food.servings];
+  const has = (l: string) => list.some((s) => s.label === l);
+  if (!list.some((s) => s.grams === 1)) list.push({ label: 'g', grams: 1 });
+  if (!has('oz')) list.push({ label: 'oz', grams: 28.35 });
+  const liquid = /\b(ml|cup|fl oz|glass|bottle|can)\b/i.test(food.servings.map((s) => s.label).join(' ')) || /milk|juice|drink|water|smoothie|shake/i.test(food.name);
+  if (liquid && !has('100 ml')) list.push({ label: '100 ml', grams: 100 });
+  return list;
 }
 
 /** Pick serving + quantity for a food, see live nutrition, and add or update the log entry. */
 export function FoodDetailSheet({ food, meal: initialMeal, date, entry, onClose, onDone }: {
   food: Food; meal: MealType; date: string; entry?: FoodEntry; onClose(): void; onDone?(): void;
 }) {
-  const { addEntries, updateEntry, deleteEntry, duplicateEntry, favorites, toggleFavorite, profile } = useStore();
+  const { addEntries, updateEntry, deleteEntry, duplicateEntry, favorites, toggleFavorite, profile, settings } = useStore();
+  const servings = useMemo(() => servingOptions(food), [food]);
   const [servingIdx, setServingIdx] = useState(() => {
     if (!entry) return 0;
-    const i = food.servings.findIndex((s) => s.label === entry.servingLabel && s.grams === entry.servingGrams);
+    const i = servings.findIndex((s) => s.label === entry.servingLabel && s.grams === entry.servingGrams);
     return i >= 0 ? i : 0;
   });
-  const serving = food.servings[servingIdx] ?? { label: 'g', grams: 1 };
+  const [entryDate, setEntryDate] = useState(entry?.date ?? date);
+  const serving = servings[servingIdx] ?? { label: 'g', grams: 1 };
   const isGram = serving.grams === 1;
   const [qty, setQty] = useState(entry ? entry.quantity : isGram ? 100 : 1);
   const [meal, setMeal] = useState<MealType>(entry?.meal ?? initialMeal);
@@ -36,8 +53,9 @@ export function FoodDetailSheet({ food, meal: initialMeal, date, entry, onClose,
     if (!valid) return;
     const item = { food, servingLabel: serving.label, servingGrams: serving.grams, quantity: qty };
     if (entry) {
-      updateEntry(entry.id, { ...item, meal, demo: undefined });
-      useStore.getState().toast('Entry updated');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) return;
+      updateEntry(entry.id, { ...item, meal, date: entryDate, demo: undefined });
+      useStore.getState().toast(entryDate !== entry.date ? 'Entry moved' : 'Entry updated');
     } else addEntries(date, meal, [item]);
     onDone?.();
     onClose();
@@ -49,7 +67,7 @@ export function FoodDetailSheet({ food, meal: initialMeal, date, entry, onClose,
         <Star size={20} fill={fav ? 'var(--fat)' : 'none'} color={fav ? 'var(--fat)' : 'currentColor'} /></button>}>
       <div className="stack" style={{ gap: 16 }}>
         <div>
-          <div style={{ font: '600 20px/1.25 var(--font-display)', letterSpacing: '-.01em' }}>{food.name}</div>
+          <div style={{ font: '650 19px/1.25 var(--font-display)', letterSpacing: '-.01em', overflowWrap: 'anywhere' }}>{food.name}</div>
           <div className="faint" style={{ fontSize: 13 }}>{food.brand ? `${food.brand} · ` : ''}{sourceLabel(food)}</div>
         </div>
 
@@ -59,7 +77,7 @@ export function FoodDetailSheet({ food, meal: initialMeal, date, entry, onClose,
             { label: 'Carbs', value: split.carbs, color: 'var(--carbs)' },
             { label: 'Fat', value: split.fat, color: 'var(--fat)' },
           ]}>
-            <div><div className="num" style={{ font: '700 22px/1 var(--font-display)' }}>{Math.round(n.kcal)}</div><div className="faint" style={{ fontSize: 11 }}>kcal</div></div>
+            {settings.hideCalories ? <div className="faint" style={{ fontSize: 11 }}>Macros</div> : <div><div className="num" style={{ font: '700 22px/1 var(--font-display)' }}>{Math.round(n.kcal)}</div><div className="faint" style={{ fontSize: 11 }}>kcal</div></div>}
           </Donut>
           <div className="grow stack" style={{ gap: 8 }}>
             {([['Protein', n.protein, 'var(--protein)', split.protein], ['Carbs', n.carbs, 'var(--carbs)', split.carbs], ['Fat', n.fat, 'var(--fat)', split.fat]] as const).map(([l, v, c, p]) => (
@@ -76,12 +94,12 @@ export function FoodDetailSheet({ food, meal: initialMeal, date, entry, onClose,
             <span>Serving</span>
             <select className="input" value={servingIdx} onChange={(e) => {
               const i = +e.target.value;
-              const s = food.servings[i];
+              const s = servings[i];
               if (s.grams === 1 && serving.grams !== 1) setQty(Math.round(serving.grams * qty));
               else if (s.grams !== 1 && serving.grams === 1) setQty(Math.max(0.25, round(qty / s.grams, 2)));
               setServingIdx(i);
             }}>
-              {food.servings.map((s, i) => <option key={i} value={i}>{s.grams === 1 ? 'grams' : `${s.label} (${round(s.grams, 1)} g)`}</option>)}
+              {servings.map((s, i) => <option key={i} value={i}>{s.grams === 1 ? 'grams' : s.label === 'oz' ? 'ounces (28.35 g)' : s.label === '100 ml' ? '100 ml (≈100 g)' : `${s.label} (${round(s.grams, 1)} g)`}</option>)}
             </select>
           </label>
           <div className="field">
@@ -92,6 +110,9 @@ export function FoodDetailSheet({ food, meal: initialMeal, date, entry, onClose,
         {!valid && <span className="err">Enter an amount greater than 0.</span>}
         <div className="faint" style={{ fontSize: 13, marginTop: -8 }}>Total {round(serving.grams * qty, 1)} g</div>
 
+        {entry && (
+          <label className="field"><span>Date</span><input className="input" type="date" value={entryDate} max={addDays(todayKey(), 1)} onChange={(e) => e.target.value && setEntryDate(e.target.value)} /></label>
+        )}
         <div className="field">
           <span>Meal</span>
           <div className="chips">

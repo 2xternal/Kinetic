@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { computeTargets, bmrMifflin, ACTIVITY_FACTORS } from '../src/lib/energy';
+import { computeTargets, eerYouth } from '../src/lib/energy';
 import { useStore, defaultProfile } from '../src/store/useStore';
 import { summarizeDay } from '../src/store/selectors';
 import { buildInsights } from '../src/lib/insights';
@@ -10,7 +10,7 @@ const teen = { ...defaultProfile(), age: 16, heightCm: 170, weightKg: 60, sex: '
 
 describe('under-18 safeguards', () => {
   it('raises a custom energy target below maintenance to maintenance', () => {
-    const maint = Math.round(bmrMifflin(teen)! * ACTIVITY_FACTORS[teen.activityLevel]);
+    const maint = Math.round(eerYouth(teen)!);
     const t = computeTargets({ ...teen, athleteMode: false, targetOverrides: { kcal: 1500 } }, 'rest', 0);
     expect(t.kcal).toBeGreaterThanOrEqual(maint);
     expect(t.notes.join(' ')).toMatch(/under 18/i);

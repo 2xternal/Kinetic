@@ -223,7 +223,8 @@ export function SourceBadge({ source, simulates }: { source: DataSource | 'estim
     const of = simulates === 'garmin' ? ' · Garmin' : simulates === 'apple_health' ? ' · Apple Health' : '';
     return <span className="badge demo" title="Simulated data from demonstration mode">Simulated{of}</span>;
   }
-  return <span className={`badge${source === 'estimate' ? ' warn' : ''}`}>{SOURCE_LABEL[source]}</span>;
+  // Estimates are outlined; recorded values (device or manual) are solid, so the two are never confused.
+  return <span className={`badge${source === 'estimate' || source === 'none' ? ' est' : ''}`} title={source === 'estimate' ? 'Calculated estimate, not a measurement' : 'Recorded value'}>{SOURCE_LABEL[source]}</span>;
 }
 
 export function Meter({ value, max, color, label }: { value: number; max: number; color?: string; label: string }) {

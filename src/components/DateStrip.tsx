@@ -4,6 +4,9 @@ import { addDays, formatDay, fromKey, startOfWeek, todayKey, toKey } from '../li
 import { useStore } from '../store/useStore';
 import { Sheet } from './ui';
 
+// Accessible names start with the visible text (WCAG 2.5.3 Label in Name), then add the full date.
+const longDate = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
 export function DateStrip() {
   const date = useStore((s) => s.selectedDate);
   const setDate = useStore((s) => s.setDate);
@@ -14,26 +17,27 @@ export function DateStrip() {
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(date), i)), [date]);
   const has = useMemo(() => new Set([...entries.map((e) => e.date), ...workouts.map((w) => w.date)]), [entries, workouts]);
   return (
-    <div className="card" style={{ padding: '10px 6px' }}>
-      <div className="row between" style={{ padding: '0 8px 6px' }}>
-        <button className="btn ghost sm" style={{ paddingLeft: 4 }} onClick={() => setCal(true)} aria-label="Open calendar">
+    <div className="card datestrip-card">
+      <div className="datestrip-head">
+        <button className="btn ghost sm" style={{ paddingLeft: 4 }} onClick={() => setCal(true)}
+          aria-label={`${formatDay(date)}${date !== today ? ` · ${fromKey(date).getFullYear()}` : ''}, open calendar`}>
           <CalendarDays size={16} /> {formatDay(date)}{date !== today && <span className="faint" style={{ fontWeight: 500 }}> · {fromKey(date).getFullYear()}</span>}
         </button>
         {date !== today && <button className="btn ghost sm" onClick={() => setDate(today)}>Today</button>}
       </div>
       <div className="datestrip">
-        <button className="icon-btn" style={{ width: 36, height: 36 }} aria-label="Previous week" onClick={() => setDate(addDays(date, -7))}><ChevronLeft size={18} /></button>
+        <button className="icon-btn" style={{ width: 32, height: 32 }} aria-label="Previous week" onClick={() => setDate(addDays(date, -7))}><ChevronLeft size={18} /></button>
         {week.map((k) => {
           const d = fromKey(k);
           return (
             <button key={k} className={`d${k === today ? ' today' : ''}${has.has(k) ? ' has' : ''}`} aria-current={k === date ? 'date' : undefined}
-              disabled={k > today} onClick={() => setDate(k)} aria-label={d.toDateString()}>
-              <small>{d.toLocaleDateString(undefined, { weekday: 'narrow' })}</small>
+              disabled={k > today} onClick={() => setDate(k)} aria-label={`${d.toLocaleDateString(undefined, { weekday: 'narrow' })} ${d.getDate()}, ${longDate(d)}`}>
+              <small>{d.toLocaleDateString(undefined, { weekday: 'narrow' })}</small>{' '}
               <b>{d.getDate()}</b>
             </button>
           );
         })}
-        <button className="icon-btn" style={{ width: 36, height: 36 }} aria-label="Next week" disabled={addDays(startOfWeek(date), 7) > today}
+        <button className="icon-btn" style={{ width: 32, height: 32 }} aria-label="Next week" disabled={addDays(startOfWeek(date), 7) > today}
           onClick={() => { const n = addDays(date, 7); setDate(n > today ? today : n); }}><ChevronRight size={18} /></button>
       </div>
       {cal && (
@@ -66,7 +70,7 @@ export function MonthCalendar({ value, onPick, marks, tone, maxDate = todayKey()
         {cells.map((k, i) =>
           k ? (
             <button key={k} className={k === value ? 'sel' : undefined} disabled={k > maxDate} onClick={() => onPick(k)}
-              style={tone?.(k) ? { background: tone(k), color: '#fff' } : undefined} aria-label={fromKey(k).toDateString()}>
+              style={tone?.(k) ? { background: tone(k), color: '#fff' } : undefined} aria-label={`${fromKey(k).getDate()}, ${longDate(fromKey(k))}`}>
               {fromKey(k).getDate()}
               {marks?.has(k) && !tone && <i style={{ position: 'absolute', bottom: 5, width: 4, height: 4, borderRadius: 2, background: 'var(--accent)' }} />}
             </button>

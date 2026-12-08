@@ -10,7 +10,14 @@ export type Route =
   | { name: 'notifications' }
   | { name: 'privacy' }
   | { name: 'foods' }
-  | { name: 'about' };
+  | { name: 'about' }
+  | { name: 'performance' }
+  | { name: 'sport' }
+  | { name: 'dashboard' }
+  | { name: 'policy' }
+  | { name: 'help' }
+  | { name: 'changelog' }
+  | { name: 'account' };
 
 const TABS: Tab[] = ['home', 'nutrition', 'add', 'activity', 'profile'];
 

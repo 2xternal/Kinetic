@@ -4,7 +4,7 @@ import type { Food } from '../types';
 import { useStore } from '../store/useStore';
 import { useDay } from '../store/selectors';
 import { todayKey } from '../lib/dates';
-import { isMinor, bmrMifflin, ACTIVITY_FACTORS } from '../lib/energy';
+import { isMinor, ACTIVITY_FACTORS } from '../lib/energy';
 import { isStoragePersistent } from '../store/storage';
 import { BackBar, Confirm, NumberField, Segmented, Sheet, TextField, Toggle, Empty } from '../components/ui';
 import { HeightField, WeightField } from './profile/HeightWeight';
@@ -12,10 +12,10 @@ import { ACTIVITY, DIETS, GOALS, SEXES, SPORTS } from './profile/options';
 import { FoodRow } from './food/FoodRow';
 import { CustomFoodSheet } from './food/CustomFoodSheet';
 import { downloadFile } from '../lib/download';
+import { APP_VERSION } from '../version';
 
 export function PersonalScreen() {
   const { profile, updateProfile } = useStore();
-  const minor = isMinor(profile);
   return (
     <div className="screen">
       <BackBar title="Personal details" />
@@ -30,15 +30,33 @@ export function PersonalScreen() {
         </div>
         <HeightField cm={profile.heightCm} units={profile.units} onChange={(heightCm) => updateProfile({ heightCm })} />
         <WeightField kg={profile.weightKg} units={profile.units} onChange={(weightKg) => updateProfile({ weightKg })} />
+        <AvatarField />
+        <div className="hint">Your details stay on this device and are used only for the energy estimates. Sport, goal and diet preferences are in Sport & training.</div>
+      </div>
+    </div>
+  );
+}
+
+export function SportScreen() {
+  const { profile, updateProfile } = useStore();
+  const minor = isMinor(profile);
+  return (
+    <div className="screen">
+      <BackBar title="Sport & training" />
+      <div className="stack" style={{ gap: 16 }}>
         <label className="field"><span>Primary sport</span>
           <select className="input" value={profile.sport} onChange={(e) => updateProfile({ sport: e.target.value as typeof profile.sport })}>
             {SPORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select></label>
-        <label className="field"><span>Activity level</span>
+        <label className="field"><span>Activity level outside training</span>
           <select className="input" value={profile.activityLevel} onChange={(e) => updateProfile({ activityLevel: e.target.value as typeof profile.activityLevel })}>
             {ACTIVITY.map((s) => <option key={s.value} value={s.value}>{s.label} · {s.desc}</option>)}
           </select></label>
         <NumberField label="Training days per week" value={profile.trainingDaysPerWeek} onChange={(v) => v !== undefined && updateProfile({ trainingDaysPerWeek: v })} min={0} max={7} />
+        <div className="card row between">
+          <div><div style={{ fontWeight: 600 }}>Athlete performance mode</div><div className="faint" style={{ fontSize: 13 }}>Training, rest and competition-day targets, pre/post-workout meals, competition planning</div></div>
+          <Toggle checked={profile.athleteMode} onChange={(v) => updateProfile({ athleteMode: v })} label="Athlete performance mode" />
+        </div>
         <div className="field"><span>Goal</span>
           <div className="stack" style={{ gap: 8 }}>
             {GOALS.filter((g) => !(g.adultOnly && minor)).map((g) => (
@@ -60,19 +78,58 @@ export function PersonalScreen() {
   );
 }
 
+function AvatarField() {
+  const { profile, updateProfile, toast } = useStore();
+  const ref = useRef<HTMLInputElement>(null);
+  const onFile = async (f: File) => {
+    if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) return toast('Choose a PNG, JPEG, WebP or GIF image.');
+    if (f.size > 15 * 1024 * 1024) return toast('That image is too large (over 15 MB).');
+    try { updateProfile({ avatar: await resizeImage(f, 192) }); toast('Profile photo updated'); }
+    catch { toast('That image could not be read.'); }
+  };
+  return (
+    <div className="field"><span>Profile photo <span className="faint">· optional, stays on this device</span></span>
+      <div className="row">
+        <span className="avatar">{profile.avatar ? <img src={profile.avatar} alt="" /> : (profile.name || 'A')[0].toUpperCase()}</span>
+        <button type="button" className="btn sm" onClick={() => ref.current?.click()}>{profile.avatar ? 'Change photo' : 'Add photo'}</button>
+        {profile.avatar && <button type="button" className="btn sm danger" onClick={() => updateProfile({ avatar: undefined })}>Remove</button>}
+        <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden aria-label="Profile photo file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
+      </div>
+    </div>
+  );
+}
+
+/** Downscale and centre-crop an image to a small square JPEG data URL, so storage stays tiny and no metadata (EXIF, GPS) is kept. */
+function resizeImage(file: File, size: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d')!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+}
+
 export function TargetsScreen() {
-  const { profile, updateProfile } = useStore();
+  const { profile, updateProfile, settings, updateSettings } = useStore();
   const day = useDay(todayKey());
   const t = day.targets;
   const o = profile.targetOverrides;
-  const bmr = bmrMifflin(profile);
+  const minor = isMinor(profile);
   const setO = (k: keyof typeof o) => (v: number | undefined) => updateProfile({ targetOverrides: { ...o, [k]: v } });
   return (
     <div className="screen">
-      <BackBar title="Goals & targets" />
+      <BackBar title="Nutrition & performance" />
       <div className="stack" style={{ gap: 16 }}>
         <div className="card">
-          <div className="card-h"><h2>Today’s targets</h2><span className="badge accent">{day.dayType === 'training' ? 'Training day' : 'Rest day'}</span></div>
+          <div className="card-h"><h2>Today’s targets</h2><span className="badge accent">{day.dayType === 'competition' ? 'Competition day' : day.dayType === 'training' ? 'Training day' : 'Rest day'}</span></div>
           <div className="kv"><span>Energy</span><span>{t.kcal.toLocaleString()} kcal</span></div>
           <div className="kv"><span>Protein</span><span>{t.protein} g{profile.weightKg ? ` · ${(t.protein / profile.weightKg).toFixed(1)} g/kg` : ''}</span></div>
           <div className="kv"><span>Carbohydrate</span><span>{t.carbs} g{profile.weightKg ? ` · ${(t.carbs / profile.weightKg).toFixed(1)} g/kg` : ''}</span></div>
@@ -80,8 +137,11 @@ export function TargetsScreen() {
           <div className="kv"><span>Water</span><span>{(t.waterMl / 1000).toFixed(2)} L</span></div>
           <div className="kv"><span>Steps</span><span>{t.steps.toLocaleString()}</span></div>
           <div className="hint" style={{ marginTop: 8 }}>
-            {bmr ? `Resting estimate ${Math.round(bmr)} kcal (Mifflin-St Jeor) × activity ${ACTIVITY_FACTORS[profile.activityLevel]}` : 'Add age, height and weight for personalized targets.'}
-            {profile.athleteMode ? ', +10% on training days and −8% on rest days.' : '.'}
+            {t.method === 'eer-youth' ? `Estimated need ${t.maintenance.toLocaleString()} kcal from the Institute of Medicine equations for ages 9–18, which include energy for growth.`
+              : t.method === 'mifflin' ? `Estimated need ${t.maintenance.toLocaleString()} kcal: resting energy (Mifflin-St Jeor) × activity factor ${ACTIVITY_FACTORS[profile.activityLevel]}.`
+              : 'Using default values. Add age, height and weight for personal estimates.'}
+            {profile.athleteMode ? (minor ? ' +10% on training and competition days; never below your estimated need.' : ' +10% on training and competition days, −8% on rest days.') : ''}
+            {' '}Macros add up to {t.macroKcal.toLocaleString()} kcal (protein and carbohydrate 4 kcal/g, fat 9 kcal/g).
           </div>
           {t.notes.map((n) => <div key={n} className="hint" style={{ marginTop: 6 }}>{n}</div>)}
         </div>
@@ -95,6 +155,10 @@ export function TargetsScreen() {
           <NumberField label="Steps" value={o.steps} onChange={setO('steps')} min={1000} max={50000} optional />
         </div>
         {isMinor(profile) && <div className="hint">For athletes under 18, custom energy targets start at 1,500 kcal and no deficit is calculated automatically.</div>}
+        <div className="card row between">
+          <div><div style={{ fontWeight: 600 }}>Hide calories and weight</div><div className="faint" style={{ fontSize: 13 }}>Focus on protein, carbohydrate and fat instead of calorie numbers, energy balance and body weight</div></div>
+          <Toggle checked={settings.hideCalories} onChange={(v) => updateSettings({ hideCalories: v })} label="Hide calories and weight" />
+        </div>
         <div className="card row between">
           <div><div style={{ fontWeight: 600 }}>Track micronutrients</div><div className="faint" style={{ fontSize: 13 }}>Show fiber, sodium, iron and more when logging</div></div>
           <Toggle checked={profile.trackMicros} onChange={(v) => updateProfile({ trackMicros: v })} label="Track micronutrients" />
@@ -166,6 +230,7 @@ export function PrivacyScreen() {
   const doExport = async () => {
     const json = s.exportData();
     const ok = await downloadFile(`kinetic-export-${todayKey()}.json`, json, 'application/json');
+    s.updateSettings({ lastExportAt: Date.now() });
     if (!ok) setExported(json);
     else s.toast('Export saved');
   };
@@ -175,7 +240,8 @@ export function PrivacyScreen() {
       <div className="stack" style={{ gap: 16 }}>
         <div className="card">
           <div className="card-h"><h2>Your data</h2></div>
-          <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>Everything is stored on this device only: {counts}. Nothing is sent to a server. Food searches send only the search text to Open Food Facts.</p>
+          <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>Everything is stored in this browser on this device only ({counts}). There is no account and no cloud sync, so nothing is sent to a server. Food searches send only the search text or barcode to Open Food Facts.</p>
+          <p className="hint" style={{ margin: '0 0 12px' }}>Browser storage can be cleared by the browser (for example Safari may clear data for sites not added to the Home Screen and unused for weeks). Add Kinetic to your Home Screen and export a backup regularly. {s.settings.lastExportAt ? `Last export: ${new Date(s.settings.lastExportAt).toLocaleDateString()}.` : 'No export yet.'}</p>
           {!isStoragePersistent() && <p className="err" style={{ margin: '0 0 12px' }}>This browser is blocking storage, so data will be lost when the page closes. Export to keep a copy.</p>}
           <div className="grid2">
             <button className="btn" onClick={doExport}><Download size={16} /> Export JSON</button>
@@ -258,10 +324,10 @@ export function AboutScreen() {
     <div className="screen">
       <BackBar title="About" />
       <div className="card stack" style={{ gap: 10, fontSize: 15 }}>
-        <div style={{ font: '700 22px/1.2 var(--font-display)' }}>Kinetic <span className="faint" style={{ fontSize: 14, fontWeight: 500 }}>v1.1.0</span></div>
+        <div style={{ font: '700 22px/1.2 var(--font-display)' }}>Kinetic <span className="faint" style={{ fontSize: 14, fontWeight: 500 }}>v{APP_VERSION}</span></div>
         <p className="muted" style={{ margin: 0 }}>Nutrition, training, energy and recovery in one place, built for athletes.</p>
         <div className="kv"><span>Food data</span><span>USDA FoodData Central, Open Food Facts</span></div>
-        <div className="kv"><span>Resting energy</span><span>Mifflin-St Jeor</span></div>
+        <div className="kv"><span>Energy needs</span><span>Mifflin-St Jeor (adults), IOM 2005 (under 18)</span></div>
         <div className="kv"><span>Workout energy</span><span>Compendium METs</span></div>
         <div className="kv"><span>Apple Health</span><span>Native iOS build only</span></div>
         <div className="kv"><span>Garmin Connect</span><span>Needs Health API approval</span></div>
